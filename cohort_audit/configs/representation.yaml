@@ -1,0 +1,115 @@
+# Gene-set representation for the GSE181063 development cohort.
+#
+# Every rule here is outcome-independent and was fixed before any expression
+# value was compared with an outcome. Measured coverage is in
+# manifests/program_gene_sets.csv and manifests/program_coverage_after_filter.csv.
+# The steps are implemented in src/cohort_05_platform_coverage.py and
+# src/cohort_07_representation_checks.py.
+
+platforms:
+  development:
+    accession: GPL14951
+    title: Illumina HumanHT-12 WG-DASL V4.0 R2 expression beadchip
+    annotation_last_update: 2017-12-22
+    probes: 29377
+    genes_measured: 20818
+    symbol_column: Symbol
+  external:
+    accession: GPL570
+    title: Affymetrix Human Genome U133 Plus 2.0 Array
+    annotation_last_update: 2020-12-14
+    probes: 54675
+    genes_measured: 21653
+    symbol_column: Gene Symbol
+    used_by: [GSE10846, GSE87371, GSE31312]
+  genes_on_both: 15647        # lower bound; no alias table is applied
+
+# GSE181063 supplementary expression file, checked directly.
+development_expression:
+  file: cohort_audit/data/raw/GSE181063_RawData.txt.gz
+  sha256: a76e6993993b6482748b71a974976c4f92392b034a85583032362e0e5173137a
+  layout: "ID plus, for each of 1310 samples, DASLV4_<n>_Exp and DASLV4_<n>_pVal"
+  join_key: Sample_title      # DASLV4_<n> is an array index, not a patient ID
+  probes_in_file: 29372       # the 5 platform probes absent from the file are listed below
+  absent_probes: [ILMN_1685079, ILMN_1782748, ILMN_2294431, ILMN_2385239, ILMN_3261111]
+  # GEO says the data were "normalised using Lumi for R". That describes the
+  # per-sample VALUE column in the GSM records, not this file.
+  log_transformed: false      # values range from 45.8 to 73351.6
+  common_quantile_scale: false  # sorted columns differ by up to 28685.4
+  per_sample_median_range: [338.2, 8149.0]
+  probe_detection: "fraction of probes with detection p < 0.01 (reproduced on 5 arrays)"
+
+transform:
+  order:
+    - probe_to_gene            # single-symbol probes only
+    - detection_filter         # fitted on training arrays only
+    - log2                     # log2(x + 1), applied once
+    - probe_aggregation        # median of a gene's eligible probes, on the log2 scale
+    - allowed_universe         # training genes that are measured on both platforms
+    - within_sample_rank       # ranks over the fixed universe, scaled to [0, 1]
+    - gene_set_score           # mean scaled rank of the available genes
+  probe_aggregation_note: >-
+    The order of log2 and median matters for genes with an even number of
+    probes, because the median then averages the two middle values. The median
+    is taken after log2 so the pair is averaged on the log scale.
+  ranking_note: >-
+    Within-sample ranks remove any monotone per-sample scaling, so no
+    cross-sample normalisation parameter is fitted. Ranks do not correct
+    probe-affinity, background, saturation or batch differences between
+    platforms.
+  batch_correction_across_cohorts: false
+
+probe_to_gene:
+  rule: >-
+    A probe maps to a gene only if the platform annotation names exactly one
+    gene symbol for it. A gene is measured if at least one such probe maps to it.
+  multi_mapping_probes: excluded
+  symbol_matching: exact, after upper-casing and trimming
+  alias_resolution: false
+  probe_selection_by_outcome: never
+
+ranking_universe:
+  definition: genes measured on both platforms that pass the training detection filter
+  rationale: >-
+    A gene's within-sample rank depends on which other genes are measured, so
+    the universe is fixed across cohorts rather than taken per platform.
+  development_size_after_filter: 14637
+
+gene_sets:
+  source: MSigDB Hallmark (collection H)
+  source_pmid: 26771021        # Liberzon et al. 2015
+  retrieved: 2026-09-10
+  endpoint: https://www.gsea-msigdb.org/gsea/msigdb/human/geneset/<NAME>.json
+  not_used:
+    - name: Rosenwald 2002 and Lenz 2008 DLBCL signatures
+      reason: Derived on LLMPP data, which overlaps GSE10846.
+    - name: GOBP_GERMINAL_CENTER_B_CELL_DIFFERENTIATION
+      reason: >-
+        Only 9 genes. Germinal-centre biology is represented by the
+        cell-of-origin covariate instead.
+  definitions:
+    hallmark_e2f_targets:             {set: HALLMARK_E2F_TARGETS, sys: M5925, n: 200}
+    hallmark_myc_targets_v1:          {set: HALLMARK_MYC_TARGETS_V1, sys: M5926, n: 200}
+    hallmark_tnfa_signaling_via_nfkb: {set: HALLMARK_TNFA_SIGNALING_VIA_NFKB, sys: M5890, n: 200}
+    hallmark_ifng_response:           {set: HALLMARK_INTERFERON_GAMMA_RESPONSE, sys: M5913, n: 200}
+    hallmark_emt:                     {set: HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION, sys: M5930, n: 200}
+    hallmark_angiogenesis:            {set: HALLMARK_ANGIOGENESIS, sys: M5944, n: 36}
+    hallmark_inflammatory_response:   {set: HALLMARK_INFLAMMATORY_RESPONSE, sys: M5932, n: 200}
+    hallmark_oxphos:                  {set: HALLMARK_OXIDATIVE_PHOSPHORYLATION, sys: M5936, n: 200}
+  interpretation: >-
+    Scores are expression levels of the named Hallmark sets. They are not cell
+    counts, and a set's name does not establish the cell type or mechanism
+    behind it.
+
+scoring:
+  formula: mean scaled within-sample rank of the set's available genes
+  standardisation: fitted on training folds only
+
+coverage:
+  detection_filter:
+    rule: drop probes detected at p < 0.01 in fewer than 10% of training arrays
+    fitted_on: training arrays only
+  minimum_genes: 10
+  minimum_fraction_of_set: 0.50
+  below_minimum: the set is not scored in that cohort
+  unmeasured_genes: excluded from the mean, never set to zero

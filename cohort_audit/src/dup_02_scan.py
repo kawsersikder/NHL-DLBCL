@@ -1,6 +1,6 @@
 """Duplicate scan, step 2: outcome-blind expression-level duplicate detection.
 
-Implements route1/reports/dup_scan_plan.md (frozen, commit 3123d56).
+Implements cohort_audit/reports/dup_scan_plan.md (frozen in commit 3655628).
 
 Parsing reads ONLY the sample accession / platform lines and the expression
 table of each series matrix. Every !Sample_characteristics line (which carries

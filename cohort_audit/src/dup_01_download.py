@@ -1,6 +1,6 @@
 """Duplicate scan, step 1: download GEO series matrices and record SHA-256.
 
-Files land in the git-ignored route1/data/raw/series_matrix/. The tracked
+Files land in the git-ignored cohort_audit/data/raw/series_matrix/. The tracked
 manifest records URL, size and hash so the inputs are auditable.
 """
 from __future__ import annotations

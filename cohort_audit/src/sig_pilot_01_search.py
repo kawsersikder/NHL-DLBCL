@@ -1,6 +1,6 @@
 """Signature-audit pilot, step 1: frozen PubMed search, deterministic sample, abstracts.
 
-Implements route1/reports/signature_pilot_plan.md exactly. Reads papers'
+Implements cohort_audit/reports/signature_pilot_plan.md exactly. Reads papers'
 bibliographic records only; opens no expression or outcome data.
 
 Outputs

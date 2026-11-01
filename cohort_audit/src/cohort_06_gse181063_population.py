@@ -49,7 +49,7 @@ def test_identifier_semantics(df: pd.DataFrame) -> pd.DataFrame:
     ident = df[df[PID].notna()].copy()
     bar = "=" * 78
     print(bar)
-    print("IDENTIFIER SEMANTICS — is pid_pmid_32187361 behaving like a patient key?")
+    print("IDENTIFIER SEMANTICS: is pid_pmid_32187361 behaving like a patient key?")
     print(bar)
     multi = ident.groupby(PID).filter(lambda g: len(g) > 1)
     groups = multi[PID].nunique()

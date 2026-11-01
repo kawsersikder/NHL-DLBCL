@@ -1,4 +1,4 @@
-"""E-008 — outcome-blind global grayscale entropy comparator.
+"""E-008: outcome-blind global grayscale entropy comparator.
 
 Implements Phase 3B protocol section 4 verbatim. For every H&E patch in the
 frozen E-007 cache this computes Shannon entropy of the whole-patch grayscale
@@ -270,7 +270,7 @@ def main() -> int:
         "outcome_blind": True,
         "grayscale": "PIL convert('L') = ITU-R 601-2 luma",
         "gray_levels": GRAY_LEVELS,
-        "tissue_masking": "none (deliberate — reproduces the published comparator)",
+        "tissue_masking": "none (deliberate - reproduces the published comparator)",
         "eligibility_source": str(args.patch_qc),
         "patches_total": int(len(patch_level)),
         "patches_eligible": int(len(eligible)),

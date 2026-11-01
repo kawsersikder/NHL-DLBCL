@@ -64,7 +64,7 @@ def main() -> int:
 
     # ---------------- OScensor direction, by contingency ----------------
     print()
-    print(bar); print("OSCENSOR DIRECTION — contingency against a present death date")
+    print(bar); print("OSCENSOR DIRECTION: contingency against a present death date")
     print(bar)
     has_death = df.date_death.notna()
     ct = pd.crosstab(has_death, df.os_censor, dropna=False)
@@ -80,17 +80,17 @@ def main() -> int:
     if n11 == 0 and n10 > 0:
         print("  => os_censor == 0 means DIED; 1 means censored. Consistent with the")
         print("     documented GSE87371 convention and with a present death date.")
-        print(f"     NOTE: {n00} rows have os_censor==0 but no death date — these are")
+        print(f"     NOTE: {n00} rows have os_censor==0 but no death date - these are")
         print("     deaths without a recorded date, NOT a contradiction of direction.")
         direction_ok = True
     else:
-        print("  => DIRECTION NOT ESTABLISHED — contingency is not clean.")
+        print("  => DIRECTION NOT ESTABLISHED: contingency is not clean.")
         direction_ok = False
     df["death_event"] = np.where(df.os_censor.isin([0, 1]), 1 - df.os_censor, np.nan)
 
     # ---------------- resolve the 2-date ambiguity ----------------
     print()
-    print(bar); print("DATE AMBIGUITY — resolved against released OS/PFS, not assumed")
+    print(bar); print("DATE AMBIGUITY: resolved against released OS/PFS, not assumed")
     print(bar)
     two = df.n_dates == 2
     print(f"  rows with 2 dates: {int(two.sum())}   with 3: {int((df.n_dates==3).sum())}"

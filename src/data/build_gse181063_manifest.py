@@ -1,12 +1,12 @@
 """Parse GSE181063 sample metadata and report the actually-eligible cohort.
 
-Route 1 of the 2026-09-10 research assessment names GSE181063 as the development
-cohort for cross-cohort molecular prognosis. The assessment is explicit that the
-deposited sample count is not the analysable patient count, and that advertising
-1,310 usable cases would be wrong. This script establishes the real number by
-applying an eligibility cascade and reporting N and events at every step.
+GSE181063 is the planned development cohort for cross-cohort molecular
+prognosis. Its deposited sample count is not the analysable patient count, so
+reporting 1,310 usable cases would be wrong. This script establishes the real
+number by applying an eligibility cascade and reporting N and events at every
+step.
 
-Input is the GEO ``targ=gsm&form=text&view=brief`` dump — all 1,310 sample
+Input is the GEO ``targ=gsm&form=text&view=brief`` dump - all 1,310 sample
 records in one response, so no per-sample requests are needed. Provenance
 (URL, byte count, SHA-256) is recorded alongside the manifest.
 
@@ -15,8 +15,7 @@ Two traps this script exists to avoid:
 1. ``diagnostic_group == "DLBCL"`` selects 1,149 samples, but that group still
    contains primary mediastinal (45), T-cell/histiocyte-rich (31),
    plasmablastic (26) and primary CNS (5) large B-cell lymphomas. The intended
-   DLBCL-NOS scope is the ICD-O-3 subtype field, not the diagnostic group. The
-   assessment specifically warns to apply DLBCL-NOS scope explicitly.
+   DLBCL-NOS scope is the ICD-O-3 subtype field, not the diagnostic group.
 2. The series mixes treatment eras and intents: 110 supportive/palliative-only
    and 30 radiotherapy-only cases sit alongside 828 CHOP-R. A prognostic model
    trained across those is not answering a treatment-matched question.
@@ -45,7 +44,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data/raw/gse181063/GSE181063_gsm_brief.txt"
-OUT_CSV = ROOT / "reports/route1_gse181063_manifest.csv"
+OUT_CSV = ROOT / "reports/gse181063_manifest.csv"
 OUT_PROV = ROOT / "data/raw/gse181063/PROVENANCE.md"
 
 SOURCE_URL = (
@@ -113,7 +112,7 @@ def cascade(df: pd.DataFrame) -> pd.DataFrame:
     """Apply the eligibility filters in order, reporting N and events at each."""
     bar = "=" * 78
     print(bar)
-    print("ELIGIBILITY CASCADE — GSE181063")
+    print("ELIGIBILITY CASCADE: GSE181063")
     print(bar)
     print(f"{'step':<52}{'N':>7}{'events':>8}{'lost':>8}")
 
@@ -195,7 +194,7 @@ def describe(analysis: pd.DataFrame) -> None:
 
     print()
     print(bar)
-    print("UNRESOLVED — must be settled before any cross-cohort join")
+    print("UNRESOLVED: must be settled before any cross-cohort join")
     print(bar)
     print("  * OS TIME ORIGIN is not stated in the GEO metadata. DLBCL-Morph")
     print("    measures OS from END OF TREATMENT; if this cohort measures from")
@@ -213,7 +212,7 @@ def write_provenance(raw: Path, n_samples: int, n_eligible: int) -> None:
     """Record where the metadata came from, so counts stay auditable."""
     digest = hashlib.sha256(raw.read_bytes()).hexdigest()
     OUT_PROV.write_text(
-        f"""# GSE181063 — provenance
+        f"""# GSE181063: provenance
 
 | Field | Value |
 |---|---|
@@ -232,8 +231,8 @@ Only sample **metadata** was retrieved. No expression matrix has been
 downloaded, and no expression values have been inspected or joined.
 
 The series description states 1,311 biopsied patients; 1,310 samples are
-deposited. Neither figure is the analysable count — see
-`reports/route1_gse181063_manifest.csv` and the eligibility cascade in
+deposited. Neither figure is the analysable count; see
+`reports/gse181063_manifest.csv` and the eligibility cascade in
 `src/data/build_gse181063_manifest.py`.
 
 Regenerate with:
@@ -249,7 +248,7 @@ python src/data/build_gse181063_manifest.py
 def main() -> int:
     if not RAW.exists():
         raise FileNotFoundError(
-            f"{RAW} not found — download it from:\n  {SOURCE_URL}"
+            f"{RAW} not found - download it from:\n  {SOURCE_URL}"
         )
     df = parse(RAW)
     print(f"parsed {len(df)} sample records from {RAW.name}\n")
@@ -260,13 +259,13 @@ def main() -> int:
     analysis = cascade(df)
     describe(analysis)
 
-    df["eligible_route1"] = df["gsm"].isin(analysis["gsm"])
+    df["eligible_analysis"] = df["gsm"].isin(analysis["gsm"])
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_CSV, index=False)
     write_provenance(RAW, len(df), len(analysis))
     print()
     print(f"wrote {OUT_CSV.relative_to(ROOT)}  ({len(df)} rows, all samples, "
-          f"flagged by eligible_route1)")
+          f"flagged by eligible_analysis)")
     print(f"wrote {OUT_PROV.relative_to(ROOT)}")
     return 0
 

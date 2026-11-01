@@ -1,4 +1,4 @@
-# Phase 3B — Kaggle runbook (E-008, Step S2, E-009)
+# Phase 3B: Kaggle runbook (E-008, Step S2, E-009)
 
 Execution is split between local and Kaggle deliberately:
 
@@ -9,12 +9,12 @@ Execution is split between local and Kaggle deliberately:
 | **Step S2** splits | **local** | ~1 second, no measurable load, and the signature gate must hash the protocol files where they actually live. |
 | **E-009** ladder | **Kaggle** | CPU-only, but keeps the workstation free. |
 
-Nothing here needs a GPU. Run both notebooks on a **CPU** accelerator — it
+Nothing here needs a GPU. Run both notebooks on a **CPU** accelerator; it
 starts faster and does not consume GPU quota.
 
 ---
 
-## Step 1 — sign the protocol (local)
+## Step 1: sign the protocol (local)
 
 ```powershell
 python src/analysis/build_split_ids.py --print-hash
@@ -23,7 +23,7 @@ python src/analysis/build_split_ids.py --print-hash
 Paste the name, today's date, and the printed hash into the Researcher row of
 §13 in `reports/phase_03b_statistical_analysis_protocol.md`.
 
-## Step 2 — upload the small inputs dataset (local)
+## Step 2: upload the small inputs dataset (local)
 
 ```powershell
 python kaggle/upload_helpers/make_and_upload_phase3b_inputs.py            # dry run
@@ -35,12 +35,12 @@ Creates `kawsersikder/dlbcl-phase3b-inputs` (~4.6 MB): the E-008 script,
 of each file, including the script, so the code version that produced the
 entropy features is auditable.
 
-Clinical tables and released geometry are **not** duplicated here — they are
+Clinical tables and released geometry are **not** duplicated here; they are
 already in `kawsersikder/dlbcl-morph-tables`.
 
-## Step 3 — E-008 on Kaggle
+## Step 3: E-008 on Kaggle
 
-Create a **new** notebook. Do not reuse or edit the E-007 notebook — that one is
+Create a **new** notebook. Do not reuse or edit the E-007 notebook; that one is
 the provenance record of the frozen feature cache, it needs a GPU and a
 checkpoint, and it shares no code with E-008.
 
@@ -56,7 +56,7 @@ One cell, then Save & Run All:
 ```
 
 Kaggle mounts datasets at `/kaggle/input/datasets/<owner>/<dataset-name>/`
-(verified 2026-08-31 — `os.listdir("/kaggle/input")` returns `['datasets']`).
+(verified 2026-08-31, `os.listdir("/kaggle/input")` returns `['datasets']`).
 The script's own input discovery is a breadth-first walk from `/kaggle/input`,
 so it tolerates this layout; only literal paths in the notebook cell need the
 full prefix. Confirm what is mounted with:
@@ -68,8 +68,8 @@ print(sorted(os.listdir("/kaggle/input/datasets/kawsersikder")))
 
 Inputs are auto-discovered under `/kaggle/input`; outputs land in
 `/kaggle/working/phase_03b_e008_entropy/`. The run aborts rather than writing
-partial output if any protocol §4 gate fails — 170 patient rows, 29,464
-eligible patches, all values finite, patch counts reconciling with `patch_qc`.
+partial output if any protocol §4 gate fails (170 patient rows, 29,464
+eligible patches, all values finite, patch counts reconciling with `patch_qc`).
 
 Download the three output files into `reports/`:
 
@@ -79,7 +79,7 @@ phase_03b_entropy_patch_level.csv
 phase_03b_entropy_run_summary.json
 ```
 
-## Step 4 — Step S2 splits (local)
+## Step 4: Step S2 splits (local)
 
 ```powershell
 python src/analysis/build_split_ids.py
@@ -91,7 +91,7 @@ carries a matching lock hash. Writes `data/manifests/split_ids.csv` and
 a provenance token, so E-009 can verify the chain of custody without needing
 the protocol files on Kaggle.
 
-## Step 5 — publish v2 of the inputs dataset (local)
+## Step 5: publish v2 of the inputs dataset (local)
 
 ```powershell
 python kaggle/upload_helpers/make_and_upload_phase3b_inputs.py --upload --version "add E-008 entropy + S2 splits"
@@ -100,7 +100,7 @@ python kaggle/upload_helpers/make_and_upload_phase3b_inputs.py --upload --versio
 Now picks up the entropy features and the split manifest that were skipped in
 Step 2.
 
-## Step 6 — E-009 on Kaggle
+## Step 6: E-009 on Kaggle
 
 The Coxnet ladder (primary, §9 sensitivities, cohorts B and C) was run locally
 and is complete. Only **S6 (Random Survival Forest)** is run here, because two
@@ -110,11 +110,11 @@ Linux container.
 
 New notebook, Accelerator **None**. **Add Data** → attach:
 
-- `kawsersikder/dlbcl-phase3b-inputs` (**v2 or later** — v1 lacks the splits,
+- `kawsersikder/dlbcl-phase3b-inputs` (**v2 or later**; v1 lacks the splits,
   geometry, entropy and protocol files)
 - `kawsersikder/dlbcl-morph-tables` (supplies `clinical_data_cleaned.csv`)
 
-`dlbcl-morph-patches` is **not** attached — E-009 never touches an image.
+`dlbcl-morph-patches` is **not** attached; E-009 never touches an image.
 
 ```python
 !pip install -q scikit-survival==0.28.0
@@ -124,7 +124,7 @@ New notebook, Accelerator **None**. **Add Data** → attach:
 Inputs are auto-discovered under `/kaggle/input`; outputs land in
 `/kaggle/working/phase_03c_results_tables/` as `*_cohortA_rsf.*`.
 
-Expect roughly 2–3 hours — Kaggle gives ~4 vCPUs against 12 locally, and
+Expect roughly 2–3 hours: Kaggle gives ~4 vCPUs against 12 locally, and
 `RSF_N_JOBS` adapts to the available count. The 9-hour session limit is ample.
 A per-fold heartbeat is printed, so a stall is visible immediately rather than
 after two silent hours.
@@ -132,6 +132,6 @@ after two silent hours.
 The script recomputes the protocol lock hash and compares it to the value
 recorded in `split_ids_summary.json`, so chain of custody is verified on Kaggle
 exactly as it is locally. Record the resolved `scikit-survival` version per
-protocol §6.4 — it is captured automatically in `run_summary_cohortA_rsf.json`.
+protocol §6.4; it is captured automatically in `run_summary_cohortA_rsf.json`.
 
 Download the `*_rsf.*` files into `reports/phase_03c_results_tables/`.

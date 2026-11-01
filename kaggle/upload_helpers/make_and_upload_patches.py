@@ -8,7 +8,7 @@ Produces a private Kaggle dataset:
               -> <STAIN>/<patient_id>/<patch_id>.png   (HE, MYC, BCL2, CD10, MUM1, BCL6)
 
 Why a single zip: 152k tiny files kill browser/CLI folder uploads (the browser
-uploader already stalled twice on a 453 MB file — Decision Log 2026-08-23).
+uploader already stalled twice on a 453 MB file - Decision Log 2026-08-23).
 PNGs are incompressible, so ZIP_STORED builds fast and verifies cleanly.
 In notebooks: unzip on demand, or extract once and Save Data as an
 extracted dataset (same pattern as the he.tar weights decision).
@@ -80,7 +80,7 @@ def main():
     log("verifying local extraction against DLBCLMorph.zip manifest")
     exp, loc = expected_manifest(), local_manifest()
     if exp != loc:
-        log(f"MISMATCH: missing={len(exp - loc)} extra={len(loc - exp)} — aborting")
+        log(f"MISMATCH: missing={len(exp - loc)} extra={len(loc - exp)} - aborting")
         log(f"  sample missing: {sorted(exp - loc)[:5]}")
         sys.exit(1)
     log(f"OK: {len(loc):,} files match the archive exactly")
@@ -93,7 +93,7 @@ def main():
             "keeping it (use --force to rebuild)")
     else:
         if free < 15e9:
-            log(f"only {free/1e9:.1f} GB free — need ~15 GB for the staged zip")
+            log(f"only {free/1e9:.1f} GB free - need ~15 GB for the staged zip")
             sys.exit(1)
         STAGING.mkdir(exist_ok=True)
         tmp = OUT_ZIP.with_suffix(".part")
@@ -112,7 +112,7 @@ def main():
     #     bad = zf.testzip()
     #     got = set(zf.namelist())
     # if bad or got != loc:
-    #     log(f"ZIP VERIFY FAILED (bad={bad}, diff={len(got ^ loc)}) — delete and rerun")
+    #     log(f"ZIP VERIFY FAILED (bad={bad}, diff={len(got ^ loc)}) - delete and rerun")
     #     sys.exit(1)
     # digest = md5_of(OUT_ZIP)
     # log(f"staged OK: {len(got):,} members, "
@@ -125,14 +125,14 @@ def main():
     }, indent=2), encoding="utf-8")
 
     if not args.upload:
-        log("dry run complete — rerun with --upload to push to Kaggle")
+        log("dry run complete - rerun with --upload to push to Kaggle")
         return
 
     token = Path(os.environ.get("KAGGLE_CONFIG_DIR", Path.home() / ".kaggle")) / "kaggle.json"
     if not token.exists():
         log(f"kaggle token not found at {token} (kaggle.com -> Settings -> API)")
         sys.exit(1)
-    log("uploading — this takes 0.5–6 h depending on upstream bandwidth; keep the machine awake")
+    log("uploading - this takes 0.5–6 h depending on upstream bandwidth; keep the machine awake")
     r = subprocess.run(["kaggle", "datasets", "create", "-p", str(STAGING)])
     sys.exit(r.returncode)
 

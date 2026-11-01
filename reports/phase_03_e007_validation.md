@@ -4,7 +4,7 @@
 **Run date:** 2026-08-28  
 **Canonical artifact:**
 `kaggle/phase_03_morphology_survival/output_e007_full_extraction/`  
-**Audit result:** **PASS — 48/48 integrity and reproducibility checks**  
+**Audit result:** **PASS, 48/48 integrity and reproducibility checks**  
 **Scientific status:** provisional outcome-blind cache; independent pathology
 review remains mandatory before outcome joining or survival modelling.
 

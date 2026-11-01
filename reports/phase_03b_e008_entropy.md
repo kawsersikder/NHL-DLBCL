@@ -1,4 +1,4 @@
-# E-008 — outcome-blind global grayscale entropy comparator
+# E-008: outcome-blind global grayscale entropy comparator
 
 **Run date:** 2026-08-31 (Kaggle, CPU)
 **Report date:** 2026-09-01
@@ -12,8 +12,8 @@
 
 M3 in the model ladder is the comparator to the July 2026 global-entropy paper.
 This experiment produces its covariates. The implementation deliberately
-reproduces the published method rather than improving on it — no tissue masking,
-whole-patch histogram, patient mean — so that M3 is a fair opponent. Any gain the
+reproduces the published method rather than improving on it (no tissue masking,
+whole-patch histogram, patient mean), so that M3 is a fair opponent. Any gain the
 morphology models show over M3 must not be an artifact of us having built a
 deliberately weak comparator.
 
@@ -24,7 +24,7 @@ deliberately weak comparator.
 | Grayscale | `PIL.Image.convert("L")` = ITU-R 601-2 luma |
 | Quantisation | 256 levels |
 | Statistic | Shannon entropy, bits, over the whole-patch intensity histogram |
-| Tissue masking | **none** (deliberate — matches the published comparator) |
+| Tissue masking | **none** (deliberate, matches the published comparator) |
 | Eligibility | frozen E-007 `patch_qc.csv`; `tissue_fraction < 0.50` excluded from aggregation |
 | Patient aggregation | `mean` (primary), plus `median, iqr, p10, p90` (secondary) |
 
@@ -35,7 +35,7 @@ rather than by coincidence.
 Entropy was computed and retained for all 30,007 patches, including the 543
 ineligible ones, so later sensitivity work needs no re-run.
 
-## 3. Gates — all passed
+## 3. Gates: all passed
 
 | Gate | Required | Observed |
 |---|---|---|
@@ -44,7 +44,7 @@ ineligible ones, so later sensitivity work needs no re-run.
 | Total patches | 30,007 | 30,007 |
 | All values finite | yes | yes |
 | Patch counts reconcile with `patch_qc` | exact | exact |
-| Image modes | — | RGB 30,007 / 30,007 |
+| Image modes | - | RGB 30,007 / 30,007 |
 
 The eligible-patch count matching E-007 exactly is the load-bearing check: it
 confirms M3 and M4c are computed over an identical patch set, so the paired
@@ -58,7 +58,7 @@ exactly (`e26af3eb…`), confirming a clean transfer.
 
 ### 4.1 The comparator has little dynamic range
 
-`entropy_mean` spans **6.976 to 7.743** across 170 patients — 0.77 bits against a
+`entropy_mean` spans **6.976 to 7.743** across 170 patients, a range of 0.77 bits against a
 theoretical ceiling of 8.0. Median patient 7.495. Within-patient IQR is under
 0.15 bits for most patients.
 
@@ -82,7 +82,7 @@ Spearman |ρ| between each entropy feature and `qc_patch_count_eligible`:
 
 M3 is essentially independent of how much tissue was sampled. This is the F0
 confounding concern (§2) checked directly for the entropy family, and it comes
-back clean — unlike `cell_count_total`, entropy is not a disguised measure of
+back clean: unlike `cell_count_total`, entropy is not a disguised measure of
 TMA core availability.
 
 ### 4.3 The tissue rule is removing genuinely low-information patches
@@ -98,7 +98,7 @@ statistic.
 
 ### 4.4 Independent corroboration of the QC outliers
 
-Patient **26807** — the single AI-FAIL representative panel — is the **lowest
+Patient **26807**, the single AI-FAIL representative panel, is the **lowest
 entropy patient in the entire cohort** (6.976, 0th percentile). Patient **13957**
 sits at the 15.9th percentile.
 
@@ -121,7 +121,7 @@ The five entropy features are strongly inter-correlated:
 
 One pair exceeds the §6.2 pruning threshold of |ρ| > 0.90. But **§6.2 is
 ambiguous about whether it applies to M3.** The rule is written for the E-007
-features and breaks ties using "the frozen family order of §2" — and §2's
+features and breaks ties using "the frozen family order of §2", but §2's
 partition (F0/F1/F2) does not contain the entropy family at all.
 
 Left unresolved, this becomes a judgement call made *after* seeing M3's
@@ -129,7 +129,7 @@ performance, which is exactly the failure mode the protocol exists to prevent.
 
 **Resolved 2026-09-01, before outcome access.** §6.2 now states explicitly that
 it applies to every model in the ladder, and fixes the entropy tie-break order
-as the §4 declaration order — `mean, median, iqr, p10, p90`. Under that rule
+as the §4 declaration order (`mean, median, iqr, p10, p90`). Under that rule
 `entropy_median` is pruned in favour of `entropy_mean` (the primary covariate),
 and `p10`/`p90` survive at ρ < 0.90. **M3 carries 4 effective covariates.**
 
@@ -170,7 +170,7 @@ implied otherwise by timestamps.
 
 The deviation is procedural, not scientific: the run never opened a clinical
 column, `outcome_blind: true` is recorded in the run manifest, and the gate that
-carries the real weight — Step S2, where blindness ends — remained mechanically
+carries the real weight (Step S2, where blindness ends) remained mechanically
 enforced and unsigned throughout.
 
 ## 8. Limitations

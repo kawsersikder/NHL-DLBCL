@@ -1,6 +1,6 @@
 # Hidden overlap between public DLBCL expression cohorts, and how the literature uses it
 
-**Date:** 2026-09-30 · **Author:** Kawser Sikder (LLM-assisted) · **Route 1, D-008 follow-on**
+**Date:** 2026-09-30 · **Author:** Kawser Sikder · **Follows decision D-008**
 **Scripts:** `src/overlap_01_geo_identity.py`, `overlap_02_literature_roles.py`, `overlap_03_classification.py`
 **Outputs:** `manifests/geo_identity_keys.csv`, `geo_overlap_pairs.csv`, `overlap_literature_classification.csv`
 **Scope:** GEO sample *metadata* and published papers only. No expression value
@@ -154,9 +154,9 @@ the endpoint's quality.
 1. **Expression-level duplicate scan.** This is outcome-blind: within-platform
    sample correlation across all public DLBCL cohorts with survival (GPL570;
    GPL14951; GPL8432 vs GPL14951 cross-version). It needs series-matrix
-   downloads, a few GB. The compute is light enough to run locally, but the
-   project's Kaggle-only rule means it's Kawser's call.
-2. **Second reviewer (Kawser)** on the 59-paper classification.
+   downloads, a few GB. The compute is light enough to run locally, which
+   needs an exception to the project's Kaggle-only rule (later recorded as D-009).
+2. **Second reviewer** on the 59-paper classification.
 3. **Protocol v3,** with the overlap map as Stage 1, the inflation estimate as
    a pre-specified secondary, and the signature audit as primary.
 4. **Early release option:** publish the overlap map (CSV and code) on

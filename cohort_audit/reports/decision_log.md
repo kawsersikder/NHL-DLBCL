@@ -6,7 +6,7 @@ included here.
 
 ---
 
-## 2026-09-30 — D-009 · Run the expression-level duplicate scan locally, not on Kaggle
+## 2026-09-30: D-009 · Run the expression-level duplicate scan locally, not on Kaggle
 
 **Decision (Kawser Sikder, 2026-09-30):** run the outcome-blind duplicate scan
 (`dup_scan_plan.md`) on the Windows workstation.
@@ -16,7 +16,7 @@ Kaggle. It is recorded rather than silent. Grounds:
 
 - **The compute is light:** pairwise correlations over about 4,000 samples.
 - **It avoids a data-governance problem.** The data-use terms for these GEO
-  series are still unchecked (a standing Route 1 blocker). Kaggle would require
+  series are still unchecked (an open blocker for this study). Kaggle would require
   uploading the matrices first. Running locally needs no upload.
 - **It is outcome-blind by construction.** Only the expression tables are
   parsed.
@@ -29,7 +29,7 @@ outcome-reading analyses, whose compute location stays a separate decision.
 
 ---
 
-## 2026-09-30 — D-008 · Route 1 re-scoped to a pre-registered audit of published DLBCL prognostic signatures
+## 2026-09-30: D-008 · Study 2 re-scoped to a pre-registered audit of published DLBCL prognostic signatures
 
 **Decision (Kawser Sikder, 2026-09-30):** the primary question changes from
 *"do eight fixed Hallmark program scores add prognostic information beyond

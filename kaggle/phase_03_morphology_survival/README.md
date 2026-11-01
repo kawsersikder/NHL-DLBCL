@@ -1,4 +1,4 @@
-# Phase 3 — Morphology Features and Survival Baselines
+# Phase 3: Morphology Features and Survival Baselines
 
 ## Current state
 
@@ -48,7 +48,7 @@ The Kaggle run passed on 2026-08-28 with 10 patients, 1,894 patches, 113,833
 objects, 54 low-tissue flags, and `gate=True`. Preserve the complete output
 folder locally before preparing the separate full-cohort experiment.
 
-## E-007 full extraction `[TECHNICAL PASS — FROZEN]`
+## E-007 full extraction `[TECHNICAL PASS: FROZEN]`
 
 E-007 completed on 2026-08-28: 170 patients, 30,007 patches, 1,959,950
 objects, 542 low-tissue flags, 170 overlays, and `gate=True`. The complete

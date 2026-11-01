@@ -1,4 +1,4 @@
-"""Phase 3C figures — calibration plots and risk-tertile Kaplan-Meier curves.
+"""Phase 3C figures: calibration plots and risk-tertile Kaplan-Meier curves.
 
 Protocol §10 deliverables. Both are built from the frozen out-of-fold
 predictions; nothing is refitted here.
@@ -151,7 +151,7 @@ def main() -> int:
             index = int(np.argmin(np.abs(time_grid - horizon)))
             calibration_panel(
                 axes[row, column], survival[:, index], times, events, horizon,
-                f"{model} — {horizon:g} year",
+                f"{model} - {horizon:g} year",
             )
     figure.suptitle(
         f"Calibration, cohort {args.cohort} (out-of-fold, quintiles of predicted risk)",

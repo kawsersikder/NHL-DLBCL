@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════════════════════════════
-#  PHASE 2 QC PROBE — load LyNSeC HoLy-Net weights + 16-tile overlay pilot
+#  PHASE 2 QC PROBE - load LyNSeC HoLy-Net weights + 16-tile overlay pilot
 # ══════════════════════════════════════════════════════════════════════
 #  Kaggle setup (before Save & Run All):
 #    1. Notebook Settings -> Internet: ON
@@ -11,7 +11,7 @@
 #
 #  Why this script exists (E-002 post-mortem):
 #    he.tar on Zenodo is NOT a tar archive. Magic bytes are PK\x03\x04
-#    with an embedded archive/data.pkl — it is a torch.save() bundle
+#    with an embedded archive/data.pkl - it is a torch.save() bundle
 #    (ZIP container). The MD5 always matched, so the phase-1b download
 #    was correct; only the reader was wrong. This script torch.load()s
 #    it directly and normalises the keys:
@@ -74,21 +74,21 @@ def write_summary(doc):
 
 summary: dict = {"status": "running", "smoke_test": SMOKE_TEST}
 
-# ── STEP 1 — locate tiles ─────────────────────────────────────────────
+# Step 1: locate tiles
 log("STEP 1: locating LyNSeC H&E tiles (l2/l3 only)")
 tile_hits = sorted(
     p for p in Path("/kaggle/input").rglob("*.npy")
     if p.stem.lower().endswith(("_l2", "_l3"))
 )
 if not tile_hits:
-    summary.update({"status": "failed", "error": "no LyNSeC H&E l2/l3 tiles found — attach dlbcl-kaggle-code"})
+    summary.update({"status": "failed", "error": "no LyNSeC H&E l2/l3 tiles found - attach dlbcl-kaggle-code"})
     write_summary(summary)
     raise SystemExit("FATAL: attach dlbcl-kaggle-code")
 tiles_to_run = SMOKE_TILE_COUNT if SMOKE_TEST else N_TILES
 log(f"H&E tiles found: {len(tile_hits)} | mode: {'SMOKE (1 tile)' if SMOKE_TEST else f'PILOT ({tiles_to_run} tiles)'}")
 summary.update({"he_tile_count": len(tile_hits), "tiles_requested": tiles_to_run})
 
-# ── STEP 2 — fetch he.tar ─────────────────────────────────────────────
+# Step 2: fetch he.tar
 log("STEP 2: fetching he.tar from Zenodo")
 need = True
 if HE_TAR.exists() and HE_TAR.stat().st_size == HE_SIZE and md5_of(HE_TAR) == HE_MD5:
@@ -123,7 +123,7 @@ log(f"he.tar OK ({HE_TAR.stat().st_size:,} bytes)")
 import numpy as np
 import torch
 
-# ── STEP 3 — load the torch bundle directly ───────────────────────────
+# Step 3: load the torch bundle directly
 log("STEP 3: torch.load he.tar (it is a torch.save bundle, not a tar)")
 try:
     obj = torch.load(HE_TAR, map_location="cpu", weights_only=True)
@@ -185,7 +185,7 @@ summary["checkpoint"] = {
     "first_keys": list(state_dict)[:12],
 }
 
-# ── STEP 4 — build HoVerNet and measure key coverage ──────────────────
+# Step 4: build HoVerNet and measure key coverage
 log("STEP 4: building HoVerNet (tiatoolbox)")
 try:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps",
@@ -242,24 +242,24 @@ summary["checkpoint"].update({
 if cov < 0.5:
     def prefixes(keys, n=2):
         return Counter(".".join(k.split(".")[:n]) for k in keys)
-    log("coverage <50% — prefix histograms to guide key mapping:")
+    log("coverage <50% - prefix histograms to guide key mapping:")
     log(f"  model prefixes:     {prefixes(model.state_dict()).most_common(15)}")
     log(f"  checkpoint prefixes:{prefixes(state_dict).most_common(15)}")
     summary["checkpoint"]["model_prefixes"] = prefixes(model.state_dict()).most_common(20)
     summary["checkpoint"]["checkpoint_prefixes"] = prefixes(state_dict).most_common(20)
 if cov < 0.2:
     summary.update({"status": "failed_with_diagnostics",
-                    "error": "key coverage <20% — architecture mismatch, "
+                    "error": "key coverage <20% - architecture mismatch, "
                              "see checkpoint diagnostics in qc_probe_run.json"})
     write_summary(summary)
     print(json.dumps(summary, indent=2)[:4000])
-    raise SystemExit("FATAL: key coverage too low — send qc_probe_run.json back for mapping")
+    raise SystemExit("FATAL: key coverage too low - send qc_probe_run.json back for mapping")
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 model.eval().to(device)
 log(f"device: {device}")
 
-# ── STEP 5 — QC inference on H&E tiles (indicative only) ──────────────
+# Step 5: QC inference on H&E tiles (indicative only)
 log(f"STEP 5: {'smoke-test' if SMOKE_TEST else 'pilot'} QC inference on {tiles_to_run} H&E tile(s)")
 try:
     QC_DIR.mkdir(exist_ok=True)
@@ -361,9 +361,9 @@ except Exception as exc:
 finally:
     write_summary(summary)
 
-# ── STEP 6 — report ───────────────────────────────────────────────────
+# Step 6: report
 print("\n" + "=" * 68)
-print(f"PROBE DONE — coverage {cov:.1%} | mean_dice {summary.get('mean_dice')}")
+print(f"PROBE DONE: coverage {cov:.1%} | mean_dice {summary.get('mean_dice')}")
 print("=" * 68)
 for p in sorted(WORK.rglob("*")):
     if p.is_file():

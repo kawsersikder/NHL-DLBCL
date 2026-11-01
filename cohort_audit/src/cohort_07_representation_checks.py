@@ -132,7 +132,7 @@ def main() -> int:
     # ---------------- C2: membership vs unique-gene counts ----------------
     lost = progs[progs.on_GPL14951 & ~progs.shared]
     print()
-    print(bar); print("C2 — membership vs unique-gene reconciliation"); print(bar)
+    print(bar); print("C2: membership vs unique-gene reconciliation"); print(bar)
     print(f"  lost program-gene MEMBERSHIPS {len(lost)}  "
           f"(denominator {int(progs.on_GPL14951.sum())} on-dev rows)")
     print(f"  lost UNIQUE genes             {lost.gene.nunique()}  "
@@ -150,7 +150,7 @@ def main() -> int:
 
     # ---------------- C3: aggregation is order-invariant ----------------
     print()
-    print(bar); print("C3 — multi-probe aggregation fully specified"); print(bar)
+    print(bar); print("C3: multi-probe aggregation fully specified"); print(bar)
     keep_all = detection_filter(pv)
     a = aggregate(expr, probe_gene, keep_all)                      # log2 then median
     sub = probe_gene[probe_gene.probe.isin(keep_all)]
@@ -184,7 +184,7 @@ def main() -> int:
     # ---------------- C4: coverage AFTER the detection filter ----------------
     universe = sorted(set(a.index) & U)
     print()
-    print(bar); print("C4 — program coverage AFTER detection filtering"); print(bar)
+    print(bar); print("C4: program coverage AFTER detection filtering"); print(bar)
     print(f"  declared cross-platform universe      {len(U):,}")
     print(f"  genes surviving mapping+detection     {len(a):,}")
     print(f"  ALLOWED UNIVERSE (intersection)       {len(universe):,}")
@@ -198,7 +198,7 @@ def main() -> int:
 
     # ---------------- C5: held-out data cannot fit the filter ----------------
     print()
-    print(bar); print("C5 — synthetic split test: held-out data cannot leak in"); print(bar)
+    print(bar); print("C5: synthetic split test, held-out data cannot leak in"); print(bar)
     rng = np.random.default_rng(20260911)
     idx = rng.permutation(len(titles))
     tr = [titles[i] for i in idx[: int(0.7 * len(titles))]]

@@ -5,7 +5,7 @@ M2 reproduces the published Stanford geometric baseline. The released
 published model uses the patient-level mean and standard deviation of 22
 descriptors, giving 44 columns.
 
-This is pure geometry — no outcome column is read. The 22 descriptors and their
+This is pure geometry - no outcome column is read. The 22 descriptors and their
 order are taken verbatim from `survival_regression_original.ipynb` so that M2 is
 a faithful reproduction rather than our own reinterpretation.
 

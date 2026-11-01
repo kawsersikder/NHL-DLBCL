@@ -1,4 +1,4 @@
-# Phase 2 — Cell Segmentation & QC
+# Phase 2: Cell Segmentation & QC
 
 ## Current route: `phase_02_unet_recovery_qc.py`
 
@@ -106,8 +106,8 @@ the three-class type head (background, non-tumour, tumour).
 Expected runtime: ~10–15 min (dominated by the 453 MB Zenodo download).
 
 **What it does:** loads `he.tar` from Zenodo (MD5-verified), loads it as a
-`torch.save()` bundle — **it is not a tar archive**, that was the E-002 Step-5
-failure — recovers the nested model state dictionary, strips the `module.`
+`torch.save()` bundle (**it is not a tar archive**; that was the E-002 Step-5
+failure), recovers the nested model state dictionary, strips the `module.`
 prefix while preserving HoVer-Net's slash-containing names, builds TIAToolbox
 `HoVerNet`, reports
 non-strict key coverage with rename diagnostics, then runs nucleus-segmentation
@@ -116,7 +116,7 @@ QC on 16 tiles (overlay panels in `qc_overlays/`, per-tile Dice).
 **If the original runtime becomes available**
 
 - Record the console output (key coverage and mean Dice).
-- If coverage is <100%, also download `qc_probe_run.json` and share it —
+- If coverage is <100%, also download `qc_probe_run.json` and share it;
   the missing/unexpected key samples drive the rename mapping for the next run.
 - Optional: use *Save Data* on the committed version to persist `he.tar`
   as a Kaggle dataset (per 2026-08-23 decision log) so later runs skip the

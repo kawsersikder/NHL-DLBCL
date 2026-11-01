@@ -1,4 +1,4 @@
-"""E-009 — Phase 3B survival model ladder.
+"""E-009: Phase 3B survival model ladder.
 
 Implements protocol §§3, 5-9. Every model is fitted on identical Cohort A
 patients and identical frozen outer splits, so paired comparisons are valid.
@@ -873,7 +873,7 @@ def main() -> int:
                      "harrell_c_upper", "harrell_c_per_fold_mean", "uno_c",
                      "calibration_slope", "calibration_ok"]]
     print(display.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
-    print("\nPRIMARY ESTIMAND — M5 vs M1 (paired delta Harrell C):")
+    print("\nPRIMARY ESTIMAND: M5 vs M1 (paired delta Harrell C):")
     if primary.get("lower") is not None:
         print(f"  delta C = {primary['mean']:+.4f}  95% CI [{primary['lower']:+.4f}, {primary['upper']:+.4f}]")
         verdict = "EXCLUDES zero" if (primary["lower"] > 0 or primary["upper"] < 0) else "INCLUDES zero"

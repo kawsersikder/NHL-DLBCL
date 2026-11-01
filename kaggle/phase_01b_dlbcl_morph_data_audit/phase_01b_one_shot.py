@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════════════════════════════
-#  PHASE 1B ONE-SHOT v2 — reproduction + HoLy-Net fetch + QC pilot
+#  PHASE 1B ONE-SHOT v2 - reproduction + HoLy-Net fetch + QC pilot
 # ══════════════════════════════════════════#  Kaggle setup (do these before hitting Save & Run All):
 #    1. Notebook Settings -> Internet: ON   (needs phone-verified account)
 #    2. Input Datasets: attach BOTH private datasets:
@@ -20,9 +20,8 @@
 #            any failure is captured and does NOT affect steps 1-4.
 #    Step 6  crash-safe run_summary.json + output tree printed
 #
-#  NOTE: DLBCL-Morph patch inference / MIL / fusion are NOT runnable tonight —
-#  the 14.5 GB Patches folder is still only in your local zip. Next manual
-#  step remains uploading that subset.
+#  NOTE: DLBCL-Morph patch inference, MIL and fusion are not run here because
+#  the 14.5 GB Patches folder had not yet been uploaded to Kaggle.
 # ══════════════════════════════════════════════════════
 import hashlib
 import json
@@ -79,12 +78,12 @@ from lifelines import CoxPHFitter
 
 payload: dict = {}
 
-# ── STEP 1 — locate inputs ────────────────────────────────────────────
+# Step 1: locate inputs
 log("STEP 1: locating inputs")
 hits = [p for p in Path("/kaggle/input").rglob("cell_shapes.csv")]
 if not hits:
     write_status("failed", "step1_locate_data",
-                 {"error": "cell_shapes.csv not found — attach dlbcl-morph-tables"})
+                 {"error": "cell_shapes.csv not found - attach dlbcl-morph-tables"})
     raise SystemExit("FATAL: attach dlbcl-morph-tables")
 DATA_DIR = hits[0].parent
 tile_hits = sorted(p for p in Path("/kaggle/input").rglob("*.npy")
@@ -93,7 +92,7 @@ log(f"data dir: {DATA_DIR}  |  ly-nsec tiles found: {len(tile_hits)}")
 payload.update({"data_dir": str(DATA_DIR), "tile_count": len(tile_hits)})
 write_status("running", "step1_done", payload)
 
-# ── STEP 2 — fetch he.tar ─────────────────────────────────────────────
+# Step 2: fetch he.tar
 log("STEP 2: fetching he.tar from Zenodo")
 need = True
 if HE_TAR.exists() and HE_TAR.stat().st_size == 452539789 and md5_of(HE_TAR) == HE_MD5:
@@ -126,7 +125,7 @@ log(f"he.tar OK ({HE_TAR.stat().st_size:,} bytes)")
 payload["he_tar_md5"] = HE_MD5
 write_status("running", "step2_done", payload)
 
-# ── STEP 3 — clinical audit ───────────────────────────────────────────
+# Step 3: clinical audit
 log("STEP 3: clinical audit")
 clin = pd.read_csv(DATA_DIR / "clinical_data_cleaned.csv")
 events = int((clin["Follow-up Status"] == 1).sum())
@@ -141,7 +140,7 @@ with open(WORK / "audit_report.txt", "w", encoding="utf-8") as f:
 payload["clinical_audit"] = {k: v for k, v in audit.items() if k != "missingness"}
 write_status("running", "step3_done", payload)
 
-# ── STEP 4 — reproduction ─────────────────────────────────────────────
+# Step 4: reproduction
 NEW_CLINICAL_COLS = ["MYC IHC", "BCL2 IHC", "BCL6 IHC", "CD10 IHC", "MUM1 IHC",
                      "HANS", "BCL6 FISH", "MYC FISH", "BCL2 FISH", "Age", "ECOG PS",
                      "LDH", "EN", "Stage", "IPI Score", "IPI Risk Group (4 Class)",
@@ -247,8 +246,8 @@ REPRO_DIR.mkdir(exist_ok=True)
     "results": results}, indent=2), encoding="utf-8")
 payload["results"] = results
 
-# ── STEP 5 — HoAy-Net QC pilot (attempt; never fatal) ────────────────
-log("STEP 5: HoAy-Net QC pilot (attempt)")
+# Step 5: HoLy-Net QC pilot (attempt; never fatal)
+log("STEP 5: HoLy-Net QC pilot (attempt)")
 qc_payload = {"status": "not_started"}
 try:
     QC_DIR.mkdir(exist_ok=True)
@@ -260,7 +259,7 @@ try:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     log(f"device: {device}")
 
-    # 5a — extract and inventory the checkpoint
+    # 5a: extract and inventory the checkpoint
     he_dir = WORK / "holy_net_he"
     if not he_dir.exists():
         import tarfile
@@ -290,7 +289,7 @@ try:
     if not ckpts:
         raise RuntimeError("no loadable torch checkpoint found in he.tar")
 
-    # 5b — build HoAy-Net architecture (try known import paths)
+    # 5b: build HoLy-Net architecture (try known import paths)
     model = None
     tried = []
     try:
@@ -341,7 +340,7 @@ try:
     if model is None:
         raise RuntimeError(f"could not construct HoVerNet: {ctor_errors}")
 
-    # 5c — load weights (non-strict) and measure key coverage
+    # 5c: load weights (non-strict) and measure key coverage
     name, sd = next(iter(ckpts.items()))
     missing, unexpected = model.load_state_dict(sd, strict=False)
     n_match = len(model.state_dict()) - len(missing)
@@ -352,7 +351,7 @@ try:
     log(f"checkpoint {name}: key coverage {cov:.0%}")
     model.eval().to(device)
 
-    # 5d — QC inference on N tiles (indicative only: these tiles may have been
+    # 5d: QC inference on N tiles (indicative only: these tiles may have been
     #     seen by E-001's U-Net; this is a sanity check, not held-out evaluation)
     def load_tile(path):
         obj = np.load(str(path), allow_pickle=True)
@@ -440,9 +439,9 @@ finally:
     payload["qc_pilot"] = qc_payload
     write_status("complete", "step5_done", payload)
 
-# ── STEP 6 — final report ─────────────────────────────────────────────
+# Step 6: final report
 print("\n" + "=" * 68)
-print("PIPELINE DONE — targets: GEOMETRIC 0.635 | CLINICAL 0.674 | ALL 0.700")
+print("PIPELINE DONE. Targets: GEOMETRIC 0.635 | CLINICAL 0.674 | ALL 0.700")
 print("=" * 68)
 for r in results:
     if "error" in r:

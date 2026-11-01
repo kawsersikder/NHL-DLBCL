@@ -1,4 +1,4 @@
-"""Phase 1b — DLBCL-Morph clinical table audit.
+"""Phase 1b: DLBCL-Morph clinical table audit.
 
 Reads the TCIA clinical CSV and reports cohort size, survival event counts,
 follow-up distributions and per-variable missingness. Read-only: this script
@@ -51,7 +51,7 @@ def main() -> None:
     neg_os = int((df[os_col] <= 0).sum())
     print(f"\nNon-positive OS times: {neg_os}")
     pfs_events_possible = "no progression-status column exists; " \
-        "PFS is time-only — competing-risk/PFS modelling not supported by this table"
+        "PFS is time-only - competing-risk/PFS modelling not supported by this table"
 
     # ── Missingness per variable ─────────────────────────────────────
     print("\nMissingness per variable:")
@@ -80,8 +80,8 @@ def main() -> None:
           f"(missing {int(df['IPI Score'].isna().sum())})")
     print(f"  RIPI Risk Group present: {'RIPI Risk Group' in df.columns} "
           f"(missing {int(df['RIPI Risk Group'].isna().sum())})")
-    print("  NCCN-IPI: NOT directly computable — LDH is binary (1=elevated), "
-          "NCCN-IPI needs LDH as a multiple of the upper limit of normal")
+    print("  NCCN-IPI: NOT directly computable (LDH is binary, 1=elevated; "
+          "NCCN-IPI needs LDH as a multiple of the upper limit of normal)")
 
     # Events-per-variable and split feasibility
     print("\nSplit feasibility (roadmap evaluation rule 2):")

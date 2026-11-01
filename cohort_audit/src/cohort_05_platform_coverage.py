@@ -177,7 +177,7 @@ def main() -> int:
     bar = "=" * 78
     print(bar); print("PLATFORM ANNOTATION"); print(bar)
     for s in summaries:
-        print(f"\n{s['platform']} — {s['title']}")
+        print(f"\n{s['platform']}: {s['title']}")
         print(f"  technology       {s['technology']}")
         print(f"  annotation dated {s['last_update']}")
         print(f"  symbol column    {s['symbol_column']!r}")
@@ -214,7 +214,7 @@ def main() -> int:
     gm["in_any_program"] = gm.gene.isin(set(progs.gene))
 
     print()
-    print(bar); print("PROGRAM COVERAGE — this is the platform-robustness premise")
+    print(bar); print("PROGRAM COVERAGE: this is the platform-robustness premise")
     print(bar)
     cov = (progs.groupby(["program", "gene_set", "systematic_name"])
            .agg(genes=("gene", "size"),

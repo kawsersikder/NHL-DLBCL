@@ -2,8 +2,8 @@
 
 Faithful reimplementation of Stanford's notebooks/survival_regression.ipynb
 (master branch, downloaded 2026-08-23). Deliberately replicates the original's
-legacy methodology — in-sample fitting, dataset-wide QuantileTransformer,
-bootstrap optimism correction — because this is a reproduction, not our model.
+legacy methodology - in-sample fitting, dataset-wide QuantileTransformer,
+bootstrap optimism correction - because this is a reproduction, not our model.
 Our own models (Phase 3+) use fold-safe preprocessing instead.
 
 Original targets (GEOMETRIC): optimism 0.152, corrected C-index 0.635,
@@ -110,7 +110,7 @@ def select_frame(df_agg: pd.DataFrame, features: str) -> tuple[pd.DataFrame, flo
 
 
 def quantile_transform(df: pd.DataFrame, seed: int) -> pd.DataFrame:
-    """Original cells 14-15. NOTE: fitted on the full dataset including OS/FUS —
+    """Original cells 14-15. NOTE: fitted on the full dataset including OS/FUS -
     legacy leakage replicated intentionally for reproduction fidelity."""
     from sklearn.preprocessing import QuantileTransformer
 

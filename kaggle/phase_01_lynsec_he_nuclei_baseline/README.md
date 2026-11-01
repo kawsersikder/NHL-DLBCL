@@ -1,4 +1,4 @@
-# Phase 1a — LyNSeC H&E nuclei segmentation baseline
+# Phase 1a: LyNSeC H&E nuclei segmentation baseline
 
 ## Goal
 
@@ -49,7 +49,7 @@ python /kaggle/input/dlbcl-kaggle-code/phase_01_lynsec_he_nuclei_baseline/train_
 
 Copy these files to a Kaggle Dataset or cloud storage before the notebook session ends. Do **not** treat `best_model.pt` as a final project model; it is only a Phase 1a baseline.
 
-## Results — completed run (E-001, 2026-08-22)
+## Results: completed run (E-001, 2026-08-22)
 
 Outputs are saved in `output_final/` (byte-identical copy in `phase_01_lynsec_unet/`) and registered as O-013.
 
@@ -57,7 +57,7 @@ Outputs are saved in `output_final/` (byte-identical copy in `phase_01_lynsec_un
 |---|---|
 | Best validation Dice | **0.8779** (epoch 91 of 126; early stop, patience 35) |
 | Best validation IoU | 0.7887 |
-| Tiles | 320 total — 256 train / 64 validation (deterministic tile-level split, seed 20260821) |
+| Tiles | 320 total, 256 train / 64 validation (deterministic tile-level split, seed 20260821) |
 | Hardware / stack | Tesla T4, PyTorch 2.10.0+cu128, mixed precision |
 | Input format | Pre-extracted `.npy` tiles uploaded as a private Kaggle dataset |
 
@@ -65,7 +65,7 @@ QC review (2026-08-23): training and validation losses track closely with no ove
 
 Deviations from the plan above: the run used pre-extracted tiles rather than `lynsec.zip`, so `prepare_lynsec.py` and its MD5 verification were not exercised; two runtime patches (crash-safe `run_summary.json`, `weights_only=False` for PyTorch ≥2.6) were applied in the notebook and subsequently baked into `train_unet.py`.
 
-The tile-level validation split remains an engineering check only — LyNSeC provides no patient identifiers, so this is not patient-level or external validation.
+The tile-level validation split remains an engineering check only: LyNSeC provides no patient identifiers, so this is not patient-level or external validation.
 
 ## Scientific limitations of this run
 

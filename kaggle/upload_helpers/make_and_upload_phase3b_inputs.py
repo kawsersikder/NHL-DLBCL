@@ -10,10 +10,10 @@ patches are in `dlbcl-morph-patches`; neither is duplicated here.
 
 The dataset is versioned, because it is built in two passes:
 
-    # before E-008 — patch QC and the frozen feature cache
+    # before E-008 - patch QC and the frozen feature cache
     python make_and_upload_phase3b_inputs.py --upload
 
-    # after E-008 and Step S2 — adds entropy features and the split manifest
+    # after E-008 and Step S2 - adds entropy features and the split manifest
     python make_and_upload_phase3b_inputs.py --upload --version "add E-008 + splits"
 
 Files that do not exist yet are skipped with a note, so the first pass works

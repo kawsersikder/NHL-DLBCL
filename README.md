@@ -38,10 +38,12 @@ NHL-DLBCL/
 ├── kaggle/               Kaggle-ready code for each pipeline phase
 ├── models/               PROVENANCE.md for third-party model weights
 ├── reports/              Phase reports, protocols and result tables
-├── route1/               Study 2: cohort-overlap and gene-signature audit
-│   ├── manifests/        Identity keys, overlap pairs and paper classifications
-│   ├── reports/          Findings, plans and decision log
-│   └── src/              Scripts, numbered in run order
+├── cohort_audit/         Study 2: cohort-overlap and gene-signature audit
+│   ├── configs/          Gene-set representation rules
+│   ├── manifests/        Cohort, overlap and paper-classification tables
+│   ├── reports/          Plans, findings and decision log
+│   ├── src/              Scripts, numbered in run order
+│   └── tests/            Synthetic-data checks
 └── src/
     ├── analysis/         Survival models, statistics, tables and figures
     ├── data/             Manifest builders
@@ -61,15 +63,15 @@ NHL-DLBCL/
 2. **Download the data.** Follow `data/raw/dlbcl_morph/PROVENANCE.md` for DLBCL-Morph and `models/PROVENANCE.md` for the segmentation weights. Each file lists its source, licence and checksums.
 3. **Run the pipeline.** Heavy compute runs on Kaggle with a T4 GPU. `kaggle/README.md` lists the phases in order, and each phase folder has its own runbook.
 4. **Run the survival analysis.** The signed protocol is `reports/phase_03b_statistical_analysis_protocol.md`. The frozen splits are in `data/manifests/split_ids.csv`. The run order is in `kaggle/phase_03b_survival_analysis/README.md`.
-5. **Run the cohort audit.** The scripts in `route1/src/` are numbered in run order. Raw GEO and PMC downloads are not included. Download hashes are recorded in the scan and pilot manifests.
+5. **Run the cohort audit.** The scripts in `cohort_audit/src/` are numbered in run order; `cohort_audit/README.md` gives the order and inputs. Raw GEO and PMC downloads are not included. Download hashes are recorded in the scan and pilot manifests.
 
 ## Pre-registration
 
 The Study 1 protocol was written, signed and SHA-256 hash-locked on 1 September 2026, before any outcome data was accessed. The split generator aborts if the protocol changes after signing. The protocol was not deposited in a public registry. Here, "pre-registered" means frozen before outcome access.
 
-## Use of AI tools
+## Acknowledgements
 
-AI assistants helped with code and documentation. Two steps used AI directly and are labelled where they appear: the segmentation QC review (a computational check, not a pathologist review) and the Study 2 paper classifications (one AI-assisted reviewer, with a written rationale for each paper). All analysis decisions were made by the author.
+AI tools were used for help with coding and documentation. The segmentation QC review and the Study 2 paper classifications were AI-assisted and are labelled as such where they appear; neither is a substitute for expert review.
 
 ## Data and licence
 

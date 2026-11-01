@@ -1,4 +1,4 @@
-# Baseline Reproduction — Stanford DLBCL-Morph Survival Regression (E-002)
+# Baseline Reproduction: Stanford DLBCL-Morph Survival Regression (E-002)
 
 **Date:** 2026-08-23 · **Environment:** Kaggle notebook, Tesla T4, internet ON, ~8 min wall time
 **Script:** `kaggle/phase_01b_dlbcl_morph_data_audit/phase_01b_one_shot.py` (O-023)
@@ -9,12 +9,12 @@
 
 | Mode | Uncorrected | Optimism | Corrected C-index | Adj. 95% CI | Paper target | Verdict |
 |---|---|---|---|---|---|---|
-| GEOMETRIC | 0.7847 | 0.149 | **0.6358** | 0.575 – 0.692 | 0.635 [0.574 – 0.691] | ✓ reproduces |
-| CLINICAL | 0.7480 | 0.074 | **0.6738** | 0.602 – 0.737 | 0.674 | ✓ reproduces |
-| ALL | 0.8369 | 0.154 | **0.6827** | 0.630 – 0.730 | 0.700 | ✗ −0.017, inside CI |
+| GEOMETRIC | 0.7847 | 0.149 | **0.6358** | 0.575 – 0.692 | 0.635 [0.574 – 0.691] | Reproduces |
+| CLINICAL | 0.7480 | 0.074 | **0.6738** | 0.602 – 0.737 | 0.674 | Reproduces |
+| ALL | 0.8369 | 0.154 | **0.6827** | 0.630 – 0.730 | 0.700 | Off by −0.017, inside CI |
 
 Corrected = uncorrected − mean(bootstrap − original) over 1,000 resamples (seed 42);
-CI percentiles taken at sorted positions 24 / 974, optimism-adjusted — identical to the original cells.
+CI percentiles taken at sorted positions 24 / 974, optimism-adjusted; identical to the original cells.
 
 ## Method fidelity checks (against the verbatim original notebook)
 
@@ -23,13 +23,13 @@ CI percentiles taken at sorted positions 24 / 974, optimism-adjusted — identic
 - `geo_cols` verified character-for-character identical to cell 11 (46 geometric features).
 - Penalizers match cells 12–13: GEOMETRIC 0, CLINICAL 0, ALL 5e-5.
 - `QuantileTransformer(n_quantiles=10, random_state=42)` fitted dataset-wide including
-  OS/FUS — the original's leakage quirk replicated intentionally (Decision Log 2026-08-23).
+  OS/FUS. This leakage quirk of the original was replicated intentionally (Decision Log 2026-08-23).
 - Bootstrap loops and RNG consumption order match cells 20/24 (`np.random.seed(42)` before each).
 
 ## ALL-mode deviation analysis
 
 - The committed original notebook's saved outputs contain **only the GEOMETRIC run**
-  (uncorrected 0.786, corrected 0.635, adjusted CI 0.574–0.691) — these match our run to
+  (uncorrected 0.786, corrected 0.635, adjusted CI 0.574–0.691); these match our run to
   rounding. The CLINICAL 0.674 and ALL 0.700 figures exist only in the paper text, so there is
   no committed code output to diff against for ALL mode.
 - Most plausible cause: library-version drift in an unstable regime (~68 covariates vs 209

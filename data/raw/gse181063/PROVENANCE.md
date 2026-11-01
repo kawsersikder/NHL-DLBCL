@@ -1,4 +1,4 @@
-# GSE181063 — provenance
+# GSE181063: provenance
 
 | Field | Value |
 |---|---|
@@ -17,8 +17,8 @@ Only sample **metadata** was retrieved. No expression matrix has been
 downloaded, and no expression values have been inspected or joined.
 
 The series description states 1,311 biopsied patients; 1,310 samples are
-deposited. Neither figure is the analysable count — see
-`reports/route1_gse181063_manifest.csv` and the eligibility cascade in
+deposited. Neither figure is the analysable count; see
+`reports/gse181063_manifest.csv` and the eligibility cascade in
 `src/data/build_gse181063_manifest.py`.
 
 Regenerate with:

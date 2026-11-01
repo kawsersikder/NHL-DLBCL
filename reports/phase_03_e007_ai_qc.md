@@ -26,7 +26,7 @@ because one panel can have more than one concern.
 
 ## Priority findings
 
-### Patient 26807 — failed representative field
+### Patient 26807: failed representative field
 
 Patch 1771 is dominated by fibrous/spindle tissue and elongated fragmented
 predictions. The panel is not a convincing tumour-nuclear field. Independent
@@ -43,7 +43,7 @@ This exposes a limitation of the E-006 tissue rule: it detects background-poor
 patches, not fields that contain tissue but little tumour-like nuclear content.
 The E-007 cache stays frozen; no segmentation or threshold is retuned.
 
-### Patient 13957 — caution for partial tissue
+### Patient 13957: caution for partial tissue
 
 The representative panel is technically usable but contains a large
 non-tissue area. Patient 13957 has 18/77 low-tissue patches (23.4%), the largest
@@ -51,7 +51,7 @@ fraction in the cohort; the next-highest patient is about 12%. This is a clear
 outcome-blind QC outlier and is retained in the primary cohort but excluded in
 the strict QC sensitivity cohort.
 
-### Patient 17649 — known artifact remains excluded
+### Patient 17649: known artifact remains excluded
 
 The displayed E-007 representative patch 82 is usable. The already known
 linear-artifact patch 5053 was pre-specified and excluded during extraction.

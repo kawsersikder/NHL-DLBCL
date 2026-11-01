@@ -165,11 +165,11 @@ def patient_map(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def report_followup(df: pd.DataFrame) -> None:
-    """Follow-up by a NAMED method — the three plausible numbers differ."""
+    """Follow-up by a NAMED method: the three plausible numbers differ."""
     e = df[df.eligible]
     km = KaplanMeierFitter().fit(e.os_followup_y, 1 - e.os_status)
     print()
-    print("FOLLOW-UP, eligible set — method must be stated:")
+    print("FOLLOW-UP, eligible set (method must be stated):")
     print(f"  median of observed times (all)     {e.os_followup_y.median():.2f} y")
     print("  median of observed censored times  "
           f"{e.loc[e.os_status == 0, 'os_followup_y'].median():.2f} y")
@@ -194,7 +194,7 @@ def main() -> int:
     el = pmap[pmap.eligible]
     el_id = el[el.identity_status == "identified"]
     print()
-    print("IDENTITY — a GEO accession is not a patient:")
+    print("IDENTITY: a GEO accession is not a patient:")
     print(f"  cohort: {len(ident)} identified samples -> "
           f"{ident.patient_id.nunique()} patients "
           f"({len(ident) - ident.patient_id.nunique()} extra)")

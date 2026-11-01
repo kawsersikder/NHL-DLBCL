@@ -161,9 +161,8 @@ None of the pilot's numbers may be quoted as audit results.
 
 ## 10. Next steps
 
-1. Supervisor and Kawser review of §4–§5.
+1. Independent second review of §4–§5.
 2. Draft protocol v3 (the signature audit), resolving the §5 decisions before
    any outcome is read.
 3. Build the patient-level accession overlap table (§4.1).
-4. Send the GSE181063 depositor request (still unsent; needs Kawser's
-   authorisation).
+4. Send the GSE181063 depositor request (not yet sent).

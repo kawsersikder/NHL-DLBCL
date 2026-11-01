@@ -1,4 +1,4 @@
-"""Step S2 — generate the frozen nested-CV outer splits. Blindness ends here.
+"""Step S2: generate the frozen nested-CV outer splits. Blindness ends here.
 
 This is the single authorised read of the outcome before E-009. It reads exactly
 two clinical columns, `patient_id` and `Follow-up Status`, and writes
@@ -8,7 +8,7 @@ that all paired comparisons share identical outer folds.
 
 The protocol signature is enforced mechanically. The script refuses to run
 unless section 13 of the protocol carries a researcher name, a date, and the
-lock hash of the protocol's own frozen body — so a protocol edited after signing
+lock hash of the protocol's own frozen body - so a protocol edited after signing
 fails the gate rather than passing quietly.
 
     python src/analysis/build_split_ids.py --print-hash   # before signing
@@ -82,7 +82,7 @@ def require_signature(protocol_md: Path, expected: str) -> dict[str, str]:
             f"  recorded: {recorded}\n"
             f"  actual:   {expected}\n"
             "  Either revert the edit, or record it in the section 12 amendment log\n"
-            "  and re-sign — before looking at any result."
+            "  and re-sign - before looking at any result."
         )
     return {"researcher": name, "date": date, "lock_hash": expected}
 

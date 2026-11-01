@@ -1,4 +1,4 @@
-# Phase 2 Recovery Plan — Nucleus Segmentation and QC
+# Phase 2 Recovery Plan: Nucleus Segmentation and QC
 
 **Date:** 2026-08-28  
 **Status:** E-004 automatic gate passed; preliminary computational visual gate passed; independent pathology review pending.  

@@ -1,4 +1,4 @@
-# Phase 3A Plan — Outcome-Blind Morphology Feature Extraction
+# Phase 3A Plan: Outcome-Blind Morphology Feature Extraction
 
 **Prepared:** 2026-08-28  
 **Current readiness:** E-005 10-patient automatic gate passed; pilot QC/distribution review and artifact preservation pending  
@@ -30,7 +30,7 @@ The 170 H&E-patch patients and 170 released-cell patients match exactly. No H&E
 patient ID falls outside the clinical table. Patch counts range from 22 to 321
 per eligible patient (mean 176.5).
 
-## Stage 3A.1 — smoke-test the implemented extractor `[PASSED 2026-08-28]`
+## Stage 3A.1: smoke-test the implemented extractor `[PASSED 2026-08-28]`
 
 `kaggle/phase_03_morphology_survival/phase_03a_feature_extraction.py` is the
 self-contained Kaggle script. It reuses the exact E-001 architecture and
@@ -54,7 +54,7 @@ checkpoint MD5, discovered the H&E input and working-directory YAML, detected
 and returned `gate=True`. The smoke gate does not test the known patient 17649
 failure because smoke mode intentionally processes only one patient and patch.
 
-## Stage 3A.2 — 10-patient stress pilot `[AUTOMATIC GATE PASSED 2026-08-28]`
+## Stage 3A.2: 10-patient stress pilot `[AUTOMATIC GATE PASSED 2026-08-28]`
 
 Run the pre-specified 10 patients in the YAML config. They deliberately cover
 low contrast, dense tissue, partial tissue, debris, elongated structures, and
@@ -100,7 +100,7 @@ level. Cross-patch distances are invalid until a patch-to-ROI coordinate map is
 verified. Cells/mm2 and Ripley's radii in micrometres are deferred until pixel
 spacing is verified.
 
-## Stage 3A.3 — full 170-patient extraction
+## Stage 3A.3: full 170-patient extraction
 
 Only after the pilot gate and independent overlay review:
 
@@ -111,7 +111,7 @@ Only after the pilot gate and independent overlay review:
    branch; and
 5. freeze the final 170-patient feature matrix and its hash.
 
-## Stage 3B — patient-level survival baselines
+## Stage 3B: patient-level survival baselines
 
 After the feature matrix is frozen:
 

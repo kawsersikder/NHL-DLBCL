@@ -62,7 +62,7 @@ def synth(n_patients: int = 240, n_feat: int = 8, seed: int = SEED,
 
 
 def s1_grouped_split(df: pd.DataFrame) -> None:
-    print(bar); print("S1 — grouped splitting"); print(bar)
+    print(bar); print("S1: grouped splitting"); print(bar)
     gkf = GroupKFold(n_splits=5)
     worst = 0
     for tr, te in gkf.split(df, groups=df.patient):
@@ -78,13 +78,13 @@ def s1_grouped_split(df: pd.DataFrame) -> None:
     naive_tr, naive_te = idx[:int(.7 * len(df))], idx[int(.7 * len(df)):]
     naive_overlap = len(set(df.patient.iloc[naive_tr]) & set(df.patient.iloc[naive_te]))
     print(f"  naive row-wise split overlap (control) {naive_overlap}")
-    assert naive_overlap > 0, "control failed — synthetic data has no repeats"
+    assert naive_overlap > 0, "control failed - synthetic data has no repeats"
     print("  PASS: grouped split leaks nothing; naive split demonstrably would.")
     results["S1"] = "PASS"
 
 
 def s2_risk_direction(df: pd.DataFrame) -> None:
-    print(); print(bar); print("S2 — risk direction"); print(bar)
+    print(); print(bar); print("S2: risk direction"); print(bar)
     cph = CoxPHFitter(penalizer=0.1).fit(
         df.drop(columns=["patient"]), "time", "event")
     risk = cph.predict_partial_hazard(df.drop(columns=["patient"])).values
@@ -101,7 +101,7 @@ def s2_risk_direction(df: pd.DataFrame) -> None:
 
 def s3_cox_loss(df: pd.DataFrame) -> None:
     """Full-risk-set Breslow partial likelihood vs lifelines."""
-    print(); print(bar); print("S3 — full-risk-set Cox partial likelihood"); print(bar)
+    print(); print(bar); print("S3: full-risk-set Cox partial likelihood"); print(bar)
     d = df.drop(columns=["patient"]).reset_index(drop=True)
     cph = CoxPHFitter(penalizer=0.0).fit(d, "time", "event")
     beta = cph.params_.values
@@ -127,7 +127,7 @@ def s3_cox_loss(df: pd.DataFrame) -> None:
 
 
 def s4_ties(df_ties: pd.DataFrame) -> None:
-    print(); print(bar); print("S4 — ties handling"); print(bar)
+    print(); print(bar); print("S4: ties handling"); print(bar)
     d = df_ties.drop(columns=["patient"])
     n_tied = int(len(d) - d.time.nunique())
     b = CoxPHFitter(penalizer=0.0).fit(d, "time", "event").params_["x0"]
@@ -140,7 +140,7 @@ def s4_ties(df_ties: pd.DataFrame) -> None:
 
 
 def s5_fold_local_preprocessing(df: pd.DataFrame) -> None:
-    print(); print(bar); print("S5 — fold-local preprocessing"); print(bar)
+    print(); print(bar); print("S5: fold-local preprocessing"); print(bar)
     gkf = GroupKFold(n_splits=5)
     tr, te = next(iter(gkf.split(df, groups=df.patient)))
     feats = [c for c in df.columns if c.startswith("x")]
@@ -153,13 +153,13 @@ def s5_fold_local_preprocessing(df: pd.DataFrame) -> None:
     assert dm < 1e-9, "held-out data influenced the training scaler"
     sc_all = StandardScaler().fit(corrupted[feats])
     print(f"  (scaler fitted on ALL rows differs by {np.max(np.abs(sc.mean_ - sc_all.mean_)):.3f}"
-          " — so the test is not vacuous)")
+          " - so the test is not vacuous)")
     print("  PASS: training statistics are immune to held-out data.")
     results["S5"] = "PASS"
 
 
 def s6_checkpoint_resume(df: pd.DataFrame) -> None:
-    print(); print(bar); print("S6 — checkpoint resume"); print(bar)
+    print(); print(bar); print("S6: checkpoint resume"); print(bar)
     gkf = GroupKFold(n_splits=5)
     folds = list(gkf.split(df, groups=df.patient))
 
@@ -196,7 +196,7 @@ def s6_checkpoint_resume(df: pd.DataFrame) -> None:
 
 
 def s7_deadline_guard() -> None:
-    print(); print(bar); print("S7 — session deadline guard"); print(bar)
+    print(); print(bar); print("S7: session deadline guard"); print(bar)
     CAP_H, STOP_LAUNCH_H, HARD_STOP_H, EXIT_H = 12.0, 10.5, 11.0, 11.5
     t0 = time.monotonic()                       # monotonic; never reset
 

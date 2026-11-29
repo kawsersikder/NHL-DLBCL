@@ -1,5 +1,7 @@
 # Phase 2 Recovery Plan: Nucleus Segmentation and QC
 
+> **Erratum (2026-11-29 zero-trust audit):** The "failed HoLy-Net probe" recorded below is **retracted**. Re-testing `models/he.tar` across valid LyNSeC 2 tiles (`100_l2`–`103_l2`) in the identical TIAToolbox `HoVerNet(num_types=3, mode='fast')` architecture yielded **mean Dice = 0.8987** (matching/exceeding our own U-Net). The earlier E-003 smoke test ran only on a single tile (`0_l2.npy`) whose upstream ground-truth mask is corrupted (our own E-001 U-Net also scores Dice `0.2736` on `0_l2.npy`, while HoLy-Net and E-001 U-Net agree at `0.9119`). Furthermore, E-007 later omitted `threshold_abs=1.0` during `peak_local_max` watershed postprocessing (`+0.08%` count difference on 20 sample DLBCL-Morph patches). Note also that `output_final/run_summary.json` records `PQ = 0.7183`, `DQ = 0.8590`, `SQ = 0.8357`, and LyNSeC's validation split is tile-level with `lynsec3_he_expert` overlapping source images of `lynsec2_he`. The historical record below is preserved verbatim for traceability.
+
 **Date:** 2026-08-28  
 **Status:** E-004 automatic gate passed; preliminary computational visual gate passed; independent pathology review pending.  
 **Immediate implementation:** `kaggle/phase_02_segmentation_qc/phase_02_unet_recovery_qc.py`

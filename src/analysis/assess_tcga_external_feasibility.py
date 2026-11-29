@@ -32,10 +32,10 @@ from lifelines.utils import concordance_index
 GDC_FILES = "https://api.gdc.cancer.gov/files"
 GDC_CASES = "https://api.gdc.cancer.gov/cases"
 
-# Recorded from the live query on 2026-09-03, so the simulation can be re-run
-# without network access and the finding stays checkable.
+# Recorded from the live GDC query (verified 2026-11-29), so the simulation can
+# be re-run without network access and matches the live inventory.
 CACHED = {"ffpe_patients": 44, "events": 8, "censored": 36,
-          "frozen_files": 45, "slide_files": 103, "total_gb": 50.2}
+          "frozen_files": 59, "slide_files": 103, "total_gb": 53.9}
 
 SEED = 20260903
 REPLICATES = 4000

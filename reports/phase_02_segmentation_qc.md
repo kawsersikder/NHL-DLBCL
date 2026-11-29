@@ -1,5 +1,7 @@
 # Phase 2 Segmentation and QC Result
 
+> **Erratum & Addendum (2026-11-29 zero-trust audit):** (1) `output_final/run_summary.json` also records **panoptic quality `PQ = 0.7183`** (`DQ = 0.8590`, `SQ = 0.8357`), omitted from the summary table below. (2) E-001's LyNSeC validation split is tile-level only, and pools `lynsec2_he` with `lynsec3_he_expert` (expert-refined subset of overlapping images). (3) Full-cohort E-007 extraction later dropped `threshold_abs=1.0` in `peak_local_max` (`+0.08%` count shift across 20 sampled DLBCL-Morph patches), and left `0.626%` sub-20 px post-watershed fragments in `cells.parquet`. (4) Independent audit proved `models/he.tar` functions properly on valid LyNSeC tiles (mean Dice `0.8987` on `100_l2`–`103_l2`); the earlier `0.2819` E-003 smoke result was caused solely by testing `n = 1` corrupted tile `0_l2.npy`.
+
 **Run date:** 2026-08-28  
 **Experiment:** E-004  
 **Status:** automatic gate passed; preliminary computational visual gate passed; independent pathology review pending  

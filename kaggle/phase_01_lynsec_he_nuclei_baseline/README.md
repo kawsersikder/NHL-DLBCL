@@ -51,7 +51,7 @@ Copy these files to a Kaggle Dataset or cloud storage before the notebook sessio
 
 ## Results: completed run (E-001, 2026-08-22)
 
-Outputs are saved in `output_final/` (byte-identical copy in `phase_01_lynsec_unet/`) and registered as O-013.
+Outputs are saved in `output_final/` and registered as O-013.
 
 | Item | Value |
 |---|---|

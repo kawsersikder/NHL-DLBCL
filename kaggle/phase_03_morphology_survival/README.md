@@ -93,7 +93,7 @@ Attach these two inputs:
 2. `kawsersikder/dlbcl-e001-unet`.
 
 The first notebook cell writes the exact YAML into `/kaggle/working`, so an
-updated `dlbcl-kaggle-codee` input is not required for this run. The E-007
+updated `dlbcl-kaggle-code` input is not required for this run. The E-007
 script is already pointed to that path. Its first three messages should show
 `mode: FULL_EXTRACTION`, the expected checkpoint MD5, and the verified
 170-patient/30,007-patch inventory.

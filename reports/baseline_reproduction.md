@@ -20,7 +20,7 @@ CI percentiles taken at sorted positions 24 / 974, optimism-adjusted; identical 
 
 - Patient merge/aggregation matches cell 9 exactly: m:1 join on `patient_id`,
   drop `patch_id`/`cell_number`, mean+std aggregation, clinical `*_std` columns dropped.
-- `geo_cols` verified character-for-character identical to cell 11 (46 geometric features).
+- `geo_cols` verified character-for-character identical to cell 11 (44 geometric features; 46 dataframe columns including `OS` and `Follow-up Status`).
 - Penalizers match cells 12–13: GEOMETRIC 0, CLINICAL 0, ALL 5e-5.
 - `QuantileTransformer(n_quantiles=10, random_state=42)` fitted dataset-wide including
   OS/FUS. This leakage quirk of the original was replicated intentionally (Decision Log 2026-08-23).
@@ -32,8 +32,8 @@ CI percentiles taken at sorted positions 24 / 974, optimism-adjusted; identical 
   (uncorrected 0.786, corrected 0.635, adjusted CI 0.574–0.691); these match our run to
   rounding. The CLINICAL 0.674 and ALL 0.700 figures exist only in the paper text, so there is
   no committed code output to diff against for ALL mode.
-- Most plausible cause: library-version drift in an unstable regime (~68 covariates vs 209
-  patients, penalizer 5e-5, uncorrected 0.837). Small numeric differences in Cox fitting or
+- Most plausible cause: library-version drift in an unstable regime (61 covariates vs 170
+  image-eligible patients, penalizer 5e-5, uncorrected 0.837). Small numeric differences in Cox fitting or
   concordance computation shift the optimism-corrected estimate visibly in this regime while
   leaving the well-conditioned GEOMETRIC/CLINICAL modes at the third decimal.
 - **Decision (2026-08-23): accept 0.683 as a documented deviation.** Chasing exact parity would
@@ -45,12 +45,12 @@ CI percentiles taken at sorted positions 24 / 974, optimism-adjusted; identical 
 
 - Clinical audit written to `audit_report.json` / `.txt`: 209 patients, 72 OS events (34.4%);
   per-column missingness recorded (worst: BCL2 FISH 25.4%). Consistent with `reports/data_audit.md`.
-- Step-5 HoLy-Net QC pilot failed: `he.tar` from Zenodo record 8065174 is a `torch.save()`
+- Step-5 HoLy-Net historical note: `he.tar` from Zenodo record 8065174 is a `torch.save()`
   bundle (ZIP container, PK magic + `archive/data.pkl`), not a tar archive. Root-caused by remote
   range-request byte inspection; MD5 matched throughout, so downloads were never corrupt.
-  Fix shipped as `kaggle/phase_02_segmentation_qc/phase_02_holynet_qc_probe.py` (O-024):
-  direct `torch.load`, `module.` prefix stripped, `/` → `.` key normalisation,
-  coverage diagnostics, 16-tile overlay pilot.
-- TODO: copy the run outputs from the committed Kaggle version into
-  `kaggle/phase_01b_dlbcl_morph_data_audit/output_final/`
-  (`run_summary.json`, `audit_report.json/.txt`, `phase_01b_reproduction/run_summary.json`).
+  The follow-up loader `kaggle/phase_02_segmentation_qc/phase_02_holynet_qc_probe.py` (O-024)
+  uses direct `torch.load`, strips `module.`, and preserves `/` in TIAToolbox module keys
+  (NOTE: subsequent zero-trust audit on 2026-11-29 established that `he.tar` functions properly
+  on valid LyNSeC 2 tiles; its apparent failure in E-003 was caused by testing solely on `0_l2.npy`,
+  whose upstream ground-truth mask is corrupted).
+- Run outputs from the Kaggle reproduction were recorded in O-023 and superseded by Phase 3B/3C.

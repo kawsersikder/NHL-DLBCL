@@ -1,0 +1,19 @@
+{
+  "experiment": "S8_posthoc_diagnostics",
+  "post_hoc": true,
+  "cohort": "A",
+  "patients": 170,
+  "events": 58,
+  "seed": 20260830,
+  "n_bootstrap": 1000,
+  "protocol_lock_hash": "94c9a6ef3a3a75ef2dfde58b7fa8e64ace8d664d5938313921d3a178465c2221",
+  "split_ids_sha256": "ff22e9826533116d817f90153ee77ff82eb3a5f99269ad0577edd58de324961e",
+  "runtime_seconds": 322.23,
+  "environment": {
+    "python": "3.13.9",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "scikit_learn": "1.9.0",
+    "scikit_survival": "0.28.0"
+  }
+}

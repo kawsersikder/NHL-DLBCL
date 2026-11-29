@@ -41,11 +41,11 @@ LABEL = {
 }
 
 # Ladder display order (best-to-worst on cohort A, matching the main text).
-ORDER = ["M1", "M5", "M0a", "M4b", "M4c", "M0b", "M2", "M4a", "M3"]
+ORDER = ["M1", "M5", "M0a", "M0b", "M4c", "M4b", "M2", "M4a", "M3"]
 
 CORE_COMPARISONS = [
-    "M5_minus_M1", "M0a_minus_M1", "M4b_minus_M1", "M4c_minus_M1",
-    "M0b_minus_M1", "M2_minus_M1", "M4a_minus_M1", "M3_minus_M1",
+    "M5_minus_M1", "M0a_minus_M1", "M0b_minus_M1", "M4c_minus_M1",
+    "M4b_minus_M1", "M2_minus_M1", "M4a_minus_M1", "M3_minus_M1",
 ]
 
 
@@ -68,11 +68,18 @@ def num(value, places: int = 3) -> str:
     return f"${text}$" if text.startswith("-") else text
 
 
+def fmt_kept(value) -> str:
+    """Format median kept feature counts, preserving half-integers cleanly."""
+    if pd.isna(value):
+        return "---"
+    val = float(value)
+    return str(int(round(val))) if abs(val - round(val)) < 1e-6 else f"{val:.1f}"
+
+
 def ci(row, lo: str, hi: str) -> str:
     if pd.isna(row[lo]) or pd.isna(row[hi]):
         return "---"
-    return f"$[{row[lo]:.3f}, {row[hi]:.3f}]$".replace("-", "−").replace(
-        "−", "-")
+    return f"$[{row[lo]:.3f}, {row[hi]:.3f}]$"
 
 
 def ci_signed(row, lo: str, hi: str) -> str:
@@ -83,8 +90,17 @@ def ci_signed(row, lo: str, hi: str) -> str:
 
 
 def ok(flag) -> str:
+    if pd.isna(flag):
+        return "---"
     truthy = str(flag).strip().lower() in {"true", "1", "yes"}
     return r"\checkmark" if truthy else r"$\times$"
+
+
+def pval_txt(value) -> str:
+    if pd.isna(value):
+        return "---"
+    v = float(value)
+    return "$<0.001$" if v < 0.001 else f"{v:.3f}"
 
 
 def ladder_table(df: pd.DataFrame, label: str, caption: str,
@@ -98,7 +114,7 @@ def ladder_table(df: pd.DataFrame, label: str, caption: str,
         r = sel.iloc[0]
         rows.append(
             f"{esc(LABEL.get(mid, mid))} & {int(r.k_declared)} & "
-            f"{int(r.k_kept_median)} & {num(r.harrell_c_pooled)} "
+            f"{fmt_kept(r.k_kept_median)} & {num(r.harrell_c_pooled)} "
             f"{ci(r, 'harrell_c_lower', 'harrell_c_upper')} & "
             f"{num(r.uno_c)} & {num(r.integrated_brier)} & "
             f"{num(r.calibration_slope, 2)} & {ok(r.calibration_ok)} \\\\"
@@ -160,26 +176,34 @@ def paired_across_cohorts(a: pd.DataFrame, b: pd.DataFrame,
         if sel.empty:
             return "---"
         r = sel.iloc[0]
-        return (f"{num(r.delta_c_mean)} "
-                f"{ci_signed(r, 'delta_c_lower', 'delta_c_upper')}")
+        val = r.delta_c_observed if "delta_c_observed" in df.columns else r.delta_c_mean
+        return f"{num(val)} {ci_signed(r, 'delta_c_lower', 'delta_c_upper')}"
+
+    def holm_cell(df, comp):
+        sel = df[df.comparison == comp]
+        if sel.empty or "p_holm" not in df.columns:
+            return "---"
+        return pval_txt(sel.iloc[0].p_holm)
 
     rows = []
     for comp in CORE_COMPARISONS:
         pretty = comp.replace("_minus_", " $-$ ").replace("_", " ")
-        rows.append(f"{pretty} & {cell(a, comp)} & {cell(b, comp)} & "
-                    f"{cell(c, comp)} \\\\")
+        rows.append(
+            f"{pretty} & {cell(a, comp)} & {holm_cell(a, comp)} & "
+            f"{cell(b, comp)} & {cell(c, comp)} \\\\"
+        )
     body = "\n".join(rows)
     return f"""
 \\begin{{table}}[htbp]
 \\centering\\scriptsize
-\\caption{{Paired bootstrap differences in Harrell C versus M1, across all three
-pre-specified cohorts. 1{{,}}000 patient-level paired resamples. Intervals that
-exclude zero indicate a model significantly worse than clinical covariates
-alone. Note that M4c $-$ M1 loses significance in cohort C.}}
+\\caption{{Paired differences in observed pooled Harrell C versus M1 across all
+three pre-specified cohorts (1{{,}}000 patient-level paired bootstrap resamples).
+$p_{{\\mathrm{{Holm}}}}$ is the Holm--Bonferroni adjusted two-sided bootstrap
+$p$-value across the 7-comparison secondary family in cohort A.}}
 \\label{{tab:sup-paired}}
-\\begin{{tabular}}{{llll}}
+\\begin{{tabular}}{{llrll}}
 \\toprule
-Comparison & A ($n=170$) & B ($n=169$) & C ($n=168$) \\\\
+Comparison & A ($n=170$) & $p_{{\\mathrm{{Holm}}}}$ (A) & B ($n=169$) & C ($n=168$) \\\\
 \\midrule
 {body}
 \\bottomrule
@@ -202,28 +226,93 @@ def rsf_table(rsf: pd.DataFrame, paired: pd.DataFrame) -> str:
         delta = "---"
         if not p.empty:
             pr = p.iloc[0]
-            delta = (f"{num(pr.delta_c_mean)} "
-                     f"{ci_signed(pr, 'delta_c_lower', 'delta_c_upper')}")
+            val = pr.delta_c_observed if "delta_c_observed" in paired.columns else pr.delta_c_mean
+            delta = f"{num(val)} {ci_signed(pr, 'delta_c_lower', 'delta_c_upper')}"
         rows.append(
             f"{esc(LABEL.get(mid, mid))} & {num(r.harrell_c_pooled)} "
             f"{ci(r, 'harrell_c_lower', 'harrell_c_upper')} & {num(r.uno_c)} & "
-            f"{num(r.integrated_brier)} & {num(r.calibration_slope, 2)} & "
-            f"{ok(r.calibration_ok)} & {delta} \\\\"
+            f"{num(r.integrated_brier)} & --- & --- & {delta} \\\\"
+        )
+    within = paired[paired.comparison == "S6_M5_rsf_minus_S6_M1_rsf"]
+    within_note = ""
+    if not within.empty:
+        wr = within.iloc[0]
+        wval = wr.delta_c_observed if "delta_c_observed" in paired.columns else wr.delta_c_mean
+        within_note = (
+            f" Within-RSF increment S6-M5 minus S6-M1: "
+            f"$\\Delta$C $= {wval:+.3f}$ $[{wr.delta_c_lower:+.3f}, {wr.delta_c_upper:+.3f}]$."
         )
     body = "\n".join(rows)
     return f"""
 \\begin{{table}}[htbp]
 \\centering\\scriptsize
-\\caption{{Sensitivity S6 --- random survival forest (500 trees), cohort A. RSF is
-worse than penalised Cox on every model, and RSF-M1 additionally fails the
-calibration criterion that Coxnet-M1 passes. Nonlinearity does not rescue the
-result.}}
+\\caption{{Sensitivity S6 --- random survival forest (500 trees), cohort A. RSF
+has lower Harrell C than Coxnet on every model, and Cox linear-predictor
+calibration slope is not applicable to cumulative-hazard forest predictions.{within_note}}}
 \\label{{tab:sup-rsf}}
 \\begin{{tabular}}{{llrrrcl}}
 \\toprule
 Model & Harrell C [95\\% CI] & Uno C & IBS & Slope & OK & $\\Delta$C vs M1 [95\\% CI] \\\\
 \\midrule
 {body}
+\\bottomrule
+\\end{{tabular}}
+\\end{{table}}
+"""
+
+
+def s8_posthoc_table(s8: pd.DataFrame, s8_paired: pd.DataFrame) -> str:
+    s8_labels = {
+        "S8_M1_unpen": "S8 --- M1 unpenalised Cox",
+        "S8_M1_dev": "S8 --- M1 deviance-tuned Coxnet",
+        "S8_M4c_dev": "S8 --- M4c deviance-tuned Coxnet",
+        "S8_M5_dev": "S8 --- M5 deviance-tuned (shared)",
+        "S8_M5_pf0_dev": "S8 --- M5 deviance-tuned (clinical unpenalised)",
+        "S8_M5_late_fusion": "S8 --- M5 late-fusion stack (M1 + dev M4c)",
+    }
+    rows = []
+    for _, r in s8.iterrows():
+        mid = str(r.model)
+        rows.append(
+            f"{esc(s8_labels.get(mid, mid))} & {num(r.harrell_c_pooled)} "
+            f"{ci(r, 'harrell_c_lower', 'harrell_c_upper')} & {num(r.uno_c)} & "
+            f"{num(r.integrated_brier, 4)} & {num(r.calibration_slope, 2)} & "
+            f"{ok(r.calibration_ok)} \\\\"
+        )
+    body = "\n".join(rows)
+
+    pair_rows = []
+    for _, pr in s8_paired.iterrows():
+        raw_comp = str(pr.comparison)
+        left, right = raw_comp.split("_minus_", 1)
+        pretty = f"{esc(left.replace('_', ' '))} $-$ {esc(right.replace('_', ' '))}"
+        dc_ci = f"{num(pr.delta_c_observed, 4)} $[{pr.delta_c_lower:+.4f}, {pr.delta_c_upper:+.4f}]$"
+        dibs_ci = f"{num(pr.delta_ibs_observed, 4)} $[{pr.delta_ibs_lower:+.4f}, {pr.delta_ibs_upper:+.4f}]$"
+        pair_rows.append(f"{pretty} & {dc_ci} & {pval_txt(pr.p_raw)} & {dibs_ci} \\\\")
+    pair_body = "\n".join(pair_rows)
+
+    return f"""
+\\begin{{table}}[htbp]
+\\centering\\scriptsize
+\\caption{{Post-hoc diagnostic sensitivity S8 (cohort A, not pre-specified in
+Protocol v1.1). Verweij--van Houwelingen CV partial-likelihood deviance tuning
+restores M1 calibration and confirms that adding M4c image features gives no gain
+in Harrell C or integrated Brier score regardless of clinical penalisation.}}
+\\label{{tab:sup-s8}}
+\\begin{{tabular}}{{llrrrc}}
+\\toprule
+Diagnostic model & Harrell C [95\\% CI] & Uno C & IBS & Slope & OK \\\\
+\\midrule
+{body}
+\\bottomrule
+\\end{{tabular}}
+
+\\vspace{{0.6em}}
+\\begin{{tabular}}{{llrl}}
+\\toprule
+Post-hoc paired contrast & $\\Delta$C [95\\% CI] & $p_{{\\mathrm{{raw}}}}$ & $\\Delta$IBS [95\\% CI] \\\\
+\\midrule
+{pair_body}
 \\bottomrule
 \\end{{tabular}}
 \\end{{table}}
@@ -247,7 +336,7 @@ def hyperparameter_table(hp: pd.DataFrame) -> str:
         alpha_txt = f"{alpha.median():.4g}" if len(alpha) else "---"
         rows.append(
             f"{esc(LABEL.get(mid, mid))} & {esc(learner)} & "
-            f"{int(kept.median())} & [{int(kept.min())}, {int(kept.max())}] & "
+            f"{fmt_kept(kept.median())} & [{int(kept.min())}, {int(kept.max())}] & "
             f"{l1_txt} & {alpha_txt} \\\\"
         )
     body = "\n".join(rows)
@@ -256,13 +345,13 @@ def hyperparameter_table(hp: pd.DataFrame) -> str:
 \\centering\\footnotesize
 \\caption{{Fold-internal model selection across all 50 outer folds, cohort A.
 ``kept'' is the number of columns surviving Spearman redundancy pruning at
-$|\\rho| > 0.90$; $\\lambda_1$ ratio and $\\alpha$ are the modal and median values
+$|\\rho| > 0.90$; $\\ell_1$ ratio and $\\alpha$ are the modal and median values
 chosen by inner-fold cross-validation. Single-covariate models are fitted
 unpenalised.}}
 \\label{{tab:sup-hyper}}
 \\begin{{tabular}}{{llrlrr}}
 \\toprule
-Model & Learner & kept (median) & kept [min, max] & $\\lambda_1$ ratio & $\\alpha$ (median) \\\\
+Model & Learner & kept (median) & kept [min, max] & $\\ell_1$ ratio & $\\alpha$ (median) \\\\
 \\midrule
 {body}
 \\bottomrule
@@ -287,8 +376,15 @@ def main() -> None:
 
     hp_a = load("hyperparameters_cohortA.csv")
 
+    s8_path = TABLES / "model_ladder_cohortA_s8_posthoc.csv"
+    s8_paired_path = TABLES / "paired_differences_cohortA_s8_posthoc.csv"
+
     sens_ids = ["S3_M5_plus_F0", "S4_M4c_no_stain", "S5_M2_no_position",
                 "S7_central", "S7_spread"]
+
+    m1_c = float(lad_a.loc[lad_a.model == "M1", "harrell_c_pooled"].iloc[0])
+    m4c_c = float(lad_a.loc[lad_a.model == "M4c", "harrell_c_pooled"].iloc[0])
+    m5_c = float(lad_a.loc[lad_a.model == "M5", "harrell_c_pooled"].iloc[0])
 
     parts = [
         "% ======================================================================",
@@ -301,11 +397,11 @@ def main() -> None:
         r"\section{Supplementary tables}",
         "",
         r"\begin{sloppypar}",
-        "All values are emitted directly from the frozen result files under",
+        "All values are emitted directly from the result tables under",
         r"\texttt{reports/\allowbreak phase\_03c\_\allowbreak results\_tables/}.",
         "Cohorts B and C are the pre-specified quality-control sensitivity",
         "analyses defined before outcome access; S3--S7 are the pre-specified",
-        "model variants.",
+        "model variants, and S8 is a post-hoc diagnostic amendment.",
         r"\end{sloppypar}",
         "",
         ladder_table(lad_b, "tab:sup-cohortB",
@@ -313,18 +409,18 @@ def main() -> None:
                      "26807, the single failed representative panel).", ORDER),
         ladder_table(lad_c, "tab:sup-cohortC",
                      "Full model ladder, cohort C ($n=168$; excludes patients "
-                     "26807 and 13957). Note M3 rises from 0.456 in cohort A to "
-                     "0.497 here --- the below-chance entropy result is not "
-                     "robust.", ORDER),
+                     "26807 and 13957).", ORDER),
         paired_across_cohorts(pd_a, pd_b, pd_c),
         ladder_table(lad_s, "tab:sup-sens",
-                     "Pre-specified model variants S3--S7, cohort A. Compare "
-                     "against M1 $=0.706$, M4c $=0.579$ and M5 $=0.683$ in the "
-                     "main text.", sens_ids),
+                     f"Pre-specified model variants S3--S7, cohort A (compare "
+                     f"against M1 $= {m1_c:.3f}$, M4c $= {m4c_c:.3f}$, and "
+                     f"M5 $= {m5_c:.3f}$).", sens_ids),
         rsf_table(lad_r, pd_r),
         auc_table(lad_a),
         hyperparameter_table(hp_a),
     ]
+    if s8_path.exists() and s8_paired_path.exists():
+        parts.append(s8_posthoc_table(pd.read_csv(s8_path), pd.read_csv(s8_paired_path)))
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(parts) + "\n", encoding="utf-8")

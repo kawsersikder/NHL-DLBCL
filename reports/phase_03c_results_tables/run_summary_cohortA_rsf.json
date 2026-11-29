@@ -16,10 +16,18 @@
   "geometry_features_sha256": "b49b612cd39eca68e27ccd62fbe25fd0bc2ee8a846b2a55438c09f44195bb03a",
   "primary_estimand": {
     "definition": "paired delta Harrell C, M5 minus M1, cohort A (\u00a73.2)",
+    "family": "primary",
+    "delta_c_observed": -0.028164881912864925,
     "n": 1000,
-    "mean": -0.023099086624417824,
-    "lower": -0.049876374074872665,
-    "upper": 0.0007847600900339503
+    "mean": -0.027463464923345712,
+    "lower": -0.0707105920218733,
+    "upper": 0.013395885626664973,
+    "p_raw": 0.21578421578421578,
+    "p_holm": null,
+    "holm_significant": null,
+    "delta_ibs_observed": -0.003477014858405264,
+    "delta_ibs_lower": -0.011101577580544718,
+    "delta_ibs_upper": 0.001570638306198139
   },
   "models_fitted": [
     "M0a",
@@ -36,8 +44,8 @@
     "S6_M5_rsf"
   ],
   "environment": {
-    "python": "3.12.13",
-    "numpy": "2.0.2",
+    "python": "3.13.9",
+    "numpy": "2.3.5",
     "pandas": "2.3.3",
     "scikit_learn": "1.9.0",
     "scikit_survival": "0.28.0"

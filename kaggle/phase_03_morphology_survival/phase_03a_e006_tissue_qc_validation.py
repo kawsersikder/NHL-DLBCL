@@ -125,7 +125,7 @@ def find_config() -> Path:
             if candidate.is_file():
                 return candidate
     raise FileNotFoundError(
-        f"{CONFIG_NAME} not found. Attach the updated dlbcl-kaggle-codee dataset "
+        f"{CONFIG_NAME} not found. Attach the updated dlbcl-kaggle-code dataset "
         "containing configs/, or upload the YAML as a notebook input."
     )
 

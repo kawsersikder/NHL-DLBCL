@@ -145,10 +145,18 @@ def main() -> int:
         print(f"  {'OK ' if passed else 'BAD'} {label:16} "
               f"declared={declared:3} computed={computed}")
 
-    print("\n=== document hashes (record these at sign-off) ===")
+    print("\n=== document & lock hashes ===")
     for path in (doc_path, config_path):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         print(f"  {path.name:48} {digest}")
+    text = doc_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    if "## 13. Sign-off" in text:
+        body_digest = hashlib.sha256(text.split("## 13. Sign-off")[0].encode("utf-8")).hexdigest()
+        twin_digest = hashlib.sha256(
+            config_path.read_text(encoding="utf-8").replace("\r\n", "\n").encode("utf-8")
+        ).hexdigest()
+        lock_digest = hashlib.sha256(f"{body_digest}:{twin_digest}".encode("utf-8")).hexdigest()
+        print(f"  {'protocol_lock_hash (build_split_ids.py)':48} {lock_digest}")
 
     print("\nRESULT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1

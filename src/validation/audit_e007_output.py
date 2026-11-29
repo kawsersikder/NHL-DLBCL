@@ -512,10 +512,16 @@ def main() -> None:
         ]
     }
 
+    root = Path(__file__).resolve().parents[2]
+    try:
+        source_rel = e007.relative_to(root).as_posix()
+    except ValueError:
+        source_rel = args.e007.as_posix()
+
     failed = [item for item in checks if not item["pass"]]
     result = {
         "status": "pass" if not failed else "fail",
-        "source": str(e007),
+        "source": source_rel,
         "checks_passed": len(checks) - len(failed),
         "checks_total": len(checks),
         "checks": checks,

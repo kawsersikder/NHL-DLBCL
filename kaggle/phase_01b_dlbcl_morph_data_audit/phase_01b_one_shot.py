@@ -3,8 +3,8 @@
 # ══════════════════════════════════════════#  Kaggle setup (do these before hitting Save & Run All):
 #    1. Notebook Settings -> Internet: ON   (needs phone-verified account)
 #    2. Input Datasets: attach BOTH private datasets:
-#         - dlbcl-kaggle-codee     (cell_shapes.csv, clinical_data_cleaned.csv, etc.)
-#         - dlbcl-kaggle-code      (LyNSeC .npy tiles)
+#         - dlbcl-kaggle-code      (cell_shapes.csv, clinical_data_cleaned.csv, etc.)
+#         - lynsec-tiles           (LyNSeC .npy tiles)
 #    3. Accelerator: GPU T4 (QC pilot uses it; total GPU time << 1 h of your 12 h)
 #    4. Paste THIS ENTIRE FILE into ONE notebook cell, then:
 #         Save Version -> "Save & Run All (Commit)"  -> close tab, sleep
@@ -66,7 +66,7 @@ def md5_of(path):
 # ── auto-install dependencies not in Kaggle's default image ────────────
 for _pkg in ("lifelines", "scikit-learn"):
     try:
-        __import__(_pkg.replace("-", "_").split("_")[0])   # quick probe
+        __import__("sklearn" if _pkg == "scikit-learn" else _pkg.replace("-", "_"))
     except ImportError:
         log(f"installing {_pkg} ...")
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", _pkg],
@@ -308,11 +308,11 @@ try:
     tried = []
     ctors = [
         ("HoVerNet(num_classes=2, mode='fast')",
-         lambda: HoVerNet(num_classes=2, mode="fast")),
+         lambda: HVN(num_classes=2, mode="fast")),
         ("HoVerNet(num_classes=2)",
-         lambda: HoVerNet(num_classes=2)),
+         lambda: HVN(num_classes=2)),
         ("HoVerNet()",
-         lambda: HoVerNet()),
+         lambda: HVN()),
     ]
     for imp_path in ("from tiatoolbox.models.architectures.hovernet import HoVerNet",
                      "from tiatoolbox.models.architecture.hoVerNet import HoVerNet",

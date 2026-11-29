@@ -19,10 +19,18 @@
   "geometry_features_sha256": "b49b612cd39eca68e27ccd62fbe25fd0bc2ee8a846b2a55438c09f44195bb03a",
   "primary_estimand": {
     "definition": "paired delta Harrell C, M5 minus M1, cohort A (\u00a73.2)",
+    "family": "primary",
+    "delta_c_observed": -0.010230179028132946,
     "n": 1000,
-    "mean": -0.0019300478181377247,
-    "lower": -0.028794767182800444,
-    "upper": 0.027680782576197133
+    "mean": -0.009604201297073851,
+    "lower": -0.038351872078421737,
+    "upper": 0.022345681671667932,
+    "p_raw": 0.5414585414585414,
+    "p_holm": null,
+    "holm_significant": null,
+    "delta_ibs_observed": -0.004067920105308362,
+    "delta_ibs_lower": -0.011419791733292228,
+    "delta_ibs_upper": 0.0008040502114606222
   },
   "models_fitted": [
     "M0a",

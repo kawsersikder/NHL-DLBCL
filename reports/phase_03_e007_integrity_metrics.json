@@ -1,6 +1,6 @@
 {
   "status": "pass",
-  "source": "F:\\Research Projects\\NHL-DLBCL\\kaggle\\phase_03_morphology_survival\\output_e007_full_extraction",
+  "source": "kaggle/phase_03_morphology_survival/output_e007_full_extraction",
   "checks_passed": 48,
   "checks_total": 48,
   "checks": [

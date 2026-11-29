@@ -63,7 +63,7 @@
 *.bin
 
 # --- QC imagery: about 355 MB of overlays and contact sheets ------------------
-# Manuscript figures under reports/preprint/figures/ are kept.
+# Manuscript figures live under reports/preprint/figures/ (re-generable locally).
 /kaggle/**/*.png
 /kaggle/**/*.jpg
 /kaggle/**/*.jpeg

@@ -1,30 +1,32 @@
-# Python 3.12. Versions marked == match the recorded Kaggle environment
-# (kaggle/phase_03_morphology_survival/output_e007_full_extraction/environment.json).
+# Pinned runtime environment (local reproduction: Python 3.13.9, Windows 10;
+# Kaggle feature extraction E-007 ran on Python 3.12 with numpy==2.0.2,
+# pandas==2.3.3, scipy==1.16.3, scikit-image==0.25.2, torch==2.10.0+cu128).
 
 # Core scientific stack
-numpy==2.0.2
+numpy==2.3.5
 pandas==2.3.3
 scipy==1.16.3
-scikit-learn
-pyarrow
-joblib
-pyyaml==6.0.3
-matplotlib
+scikit-learn==1.9.0
+pyarrow==21.0.0
+joblib==1.5.2
+PyYAML==6.0.3
+matplotlib==3.10.6
+openpyxl==3.1.5
 
 # Survival analysis
-lifelines
-scikit-survival
+lifelines==0.30.3
+scikit-survival==0.28.0
 
 # Imaging and segmentation
 torch==2.10.0
-timm
 scikit-image==0.25.2
-Pillow
-tiatoolbox
-huggingface_hub
+Pillow==12.0.0
+# Optional (only for Kaggle historical HoLy-Net probe phase_02_holynet_qc_probe.py):
+# tiatoolbox
 
-# Literature and data retrieval (Study 2)
-requests
-remotezip
-pypdf
-PyMuPDF
+# Literature, data retrieval (Study 2), and Kaggle uploads
+requests==2.34.2
+remotezip==0.12.5
+pypdf==6.14.2
+PyMuPDF==1.28.2
+kaggle==2.2.4

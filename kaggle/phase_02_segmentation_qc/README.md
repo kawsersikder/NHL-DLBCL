@@ -1,6 +1,8 @@
 # Phase 2: Cell Segmentation & QC
 
-## Current route: `phase_02_unet_recovery_qc.py`
+> **Erratum (2026-11-29):** The historical note below claiming that the released HoLy-Net checkpoint (`models/he.tar`) failed functionally on LyNSeC (`Dice = 0.2819`) has been **retracted** after a zero-trust audit (`reports/phase_03c_post_audit_erratum_and_amendment.md`). `phase_02_holynet_qc_probe.py` ran in `SMOKE_TEST = True` (`n = 1` tile) on LyNSeC `0_l2.npy`, whose upstream ground-truth mask is corrupted (our E-001 U-Net also scores `0.2736` against `0_l2` GT while agreeing with `he.tar` at `0.9119`). On valid LyNSeC 2 tiles (`100_l2`–`103_l2`), `he.tar` achieves **mean Dice = `0.8987`**. The E-001 U-Net + watershed branch remains preserved as the frozen engineering segmentation pipeline for Phase 3A–3C.
+
+## Historical active route: `phase_02_unet_recovery_qc.py`
 
 The released HoLy-Net checkpoint is no longer the active Phase 2 route. Its
 source-data smoke test loaded all 798 tensors with 100% key coverage, but gave

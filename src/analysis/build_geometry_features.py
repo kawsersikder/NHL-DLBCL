@@ -1,7 +1,7 @@
 """Aggregate the released DLBCL-Morph cell geometry to patient level for M2.
 
 M2 reproduces the published Stanford geometric baseline. The released
-`cell_shapes.csv` holds one row per segmented cell (1.9M rows, ~357 MB); the
+`cell_shapes.csv` holds one row per segmented cell (1,035,909 rows, ~357 MB); the
 published model uses the patient-level mean and standard deviation of 22
 descriptors, giving 44 columns.
 

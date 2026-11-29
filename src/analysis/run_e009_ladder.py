@@ -10,16 +10,20 @@ hyperparameter grids are fixed, and the complete table is published including
 models that fail. Reporting only the best C-index is listed in the novelty
 landscape as an invalidating practice.
 
-Two implementation decisions the protocol does not specify, both fixed here
-before any result was inspected:
-
-1. Linear predictors from different outer folds are on different scales, so
-   pooling them raw would distort ranks. Each fold's test predictions are
-   standardised using that fold's *training* predictor mean and SD - no test
-   information is used. Both the pooled metric and the per-fold mean are
-   reported; if they disagree that is itself a finding.
-2. Pooled out-of-fold predictions are averaged across the 10 repeats, giving one
-   prediction per patient for the patient-level paired bootstrap of §7.4.
+Post-audit implementation fixes (see reports/phase_03c_post_audit_erratum_and_amendment.md):
+1. Out-of-fold linear predictors are pooled on their raw (unstandardised) log-hazard
+   scale so Cox calibration slope measures true calibration (target = 1.0) rather
+   than prognostic separation per SD; RSF cumulative-hazard outputs are excluded
+   from Cox linear-predictor calibration slope (N/A).
+2. Discrete fixed clinical indices (M0a IPI Score, M0b R-IPI group) preserve their
+   raw integer scores for pooled discrimination without per-fold tie-breaking noise,
+   while fold-internal Cox fits provide survival curves and raw-LP calibration.
+3. Inner-CV alpha selection scores all-zero collapsed folds at chance C = 0.50
+   and requires valid non-NaN inner folds before averaging.
+4. Paired bootstrap reports observed delta-C, continuity-corrected two-sided p_raw,
+   and exact Holm-Bonferroni adjusted p-values across the 7-comparison secondary family.
+5. Pooled out-of-fold predictions are averaged across the 10 repeats for patient-level
+   paired bootstrap inference (§7.4).
 """
 
 from __future__ import annotations
@@ -39,7 +43,7 @@ import pandas as pd
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=FutureWarning)
 
-from joblib import Parallel, delayed, parallel_backend
+from joblib import Parallel, delayed
 from sksurv.ensemble import RandomSurvivalForest
 from sksurv.functions import StepFunction
 from sksurv.linear_model import CoxnetSurvivalAnalysis, CoxPHSurvivalAnalysis
@@ -66,18 +70,29 @@ EXPECTED_EVENTS = 58
 EVENT_COLUMN = "Follow-up Status"
 TIME_COLUMN = "OS"
 
-# Protocol §7: IBS over [0.25, 5.0]; AUC at 2/3/5 years primary, 1 year exploratory.
+# Protocol §7: IBS over [0.25, 5.0]; AUC and O/E at exact 1/2/3/5-year horizons.
 TIME_GRID = np.linspace(0.25, 5.0, 50)
 AUC_HORIZONS = [1.0, 2.0, 3.0, 5.0]
+HORIZON_TIMES = np.array(AUC_HORIZONS, dtype=float)
 UNO_TAU = 5.0
 CALIBRATION_SLOPE_BOUNDS = (0.7, 1.3)
+DISCRETE_SCORE_MODELS = {"M0a", "M0b"}
+SECONDARY_FAMILY = {
+    "M0a_minus_M1",
+    "M0b_minus_M1",
+    "M2_minus_M1",
+    "M3_minus_M1",
+    "M4a_minus_M1",
+    "M4b_minus_M1",
+    "M4c_minus_M1",
+}
 
-# RSF is fitted under joblib's threading backend with a fixed worker count.
-# `n_jobs=-1` spawns a fresh loky process pool on every one of the 50 x 30 inner
-# fits and deadlocks on Windows; tree building releases the GIL, so threads give
-# the same parallelism without the process churn.
-RSF_N_JOBS = max(1, min(6, (os.cpu_count() or 2) - 2))
-RSF_BACKEND = "threading"
+# RSF outer folds are parallelised across persistent loky worker processes with
+# `n_jobs=1` per forest and sequential inner CV inside each worker (no nested pools).
+# Threading inside `tune_rsf` gives no speedup on Windows because scikit-survival's
+# tree builder is GIL-bound (~28s/fold vs ~7.5s warm loky across 10 workers).
+RSF_N_JOBS = max(1, min(10, (os.cpu_count() or 2) - 2))
+RSF_BACKEND = "loky"
 
 L1_RATIOS = [0.1, 0.5, 0.9, 1.0]
 N_ALPHAS = 20
@@ -117,6 +132,7 @@ F2 = [
 F1 = F1A + F1B
 
 CLINICAL_M1 = ["Age", "ECOG PS", "LDH", "EN", "Stage"]
+CATEGORICAL_COLUMNS = {"ECOG PS", "LDH", "EN", "Stage", "IPI Score", "RIPI Risk Group"}
 ENTROPY = ["entropy_mean", "entropy_median", "entropy_iqr", "entropy_p10", "entropy_p90"]
 POSITIONAL_GEOMETRY = [
     f"{descriptor}_{stat}"
@@ -190,6 +206,9 @@ def tune_coxnet(x_train: np.ndarray, y_train: np.ndarray, seed: int) -> dict:
     events = np.array([row[0] for row in y_train])
     inner = StratifiedKFold(n_splits=INNER_FOLDS, shuffle=True, random_state=seed)
     folds = list(inner.split(x_train, events))
+    evaluable_folds = [
+        idx for idx, (_, test_index) in enumerate(folds) if events[test_index].sum() >= 2
+    ]
 
     best = {"score": -np.inf, "l1_ratio": L1_RATIOS[0], "alpha": None, "alphas": None}
     for l1_ratio in L1_RATIOS:
@@ -205,7 +224,7 @@ def tune_coxnet(x_train: np.ndarray, y_train: np.ndarray, seed: int) -> dict:
                 break
             except (ArithmeticError, ValueError):
                 continue
-        if alphas is None:
+        if alphas is None or not evaluable_folds:
             continue
 
         scores = np.full((len(folds), len(alphas)), np.nan)
@@ -218,22 +237,30 @@ def tune_coxnet(x_train: np.ndarray, y_train: np.ndarray, seed: int) -> dict:
                 ).fit(x_train[train_index], y_train[train_index])
             except Exception:
                 continue
+            ev_test = np.array([row[0] for row in y_train[test_index]])
+            tm_test = np.array([row[1] for row in y_train[test_index]])
             for alpha_index, alpha in enumerate(alphas):
                 try:
                     prediction = model.predict(x_train[test_index], alpha=alpha)
+                    # Record constant/all-zero shrinkage predictions as chance (0.50)
+                    # rather than NaN so collapsed folds are not dropped by nanmean.
                     if np.allclose(prediction, prediction[0]):
-                        continue
-                    scores[fold_index, alpha_index] = concordance_index_censored(
-                        np.array([row[0] for row in y_train[test_index]]),
-                        np.array([row[1] for row in y_train[test_index]]),
-                        prediction,
-                    )[0]
+                        scores[fold_index, alpha_index] = 0.5
+                    else:
+                        scores[fold_index, alpha_index] = concordance_index_censored(
+                            ev_test, tm_test, prediction
+                        )[0]
                 except Exception:
                     continue
 
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            mean_scores = np.nanmean(scores, axis=0)
+        eval_scores = scores[evaluable_folds]
+        complete_cols = np.all(np.isfinite(eval_scores), axis=0)
+        if np.any(complete_cols):
+            mean_scores = np.where(complete_cols, eval_scores.mean(axis=0), np.nan)
+        else:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                mean_scores = np.nanmean(eval_scores, axis=0)
         if np.all(np.isnan(mean_scores)):
             continue
         position = int(np.nanargmax(mean_scores))
@@ -247,7 +274,9 @@ def tune_coxnet(x_train: np.ndarray, y_train: np.ndarray, seed: int) -> dict:
     return best
 
 
-def tune_rsf(x_train: np.ndarray, y_train: np.ndarray, seed: int) -> dict:
+def tune_rsf(
+    x_train: np.ndarray, y_train: np.ndarray, seed: int, use_parallel: bool = True
+) -> dict:
     events = np.array([row[0] for row in y_train])
     inner = StratifiedKFold(n_splits=INNER_FOLDS, shuffle=True, random_state=seed)
     folds = list(inner.split(x_train, events))
@@ -268,12 +297,16 @@ def tune_rsf(x_train: np.ndarray, y_train: np.ndarray, seed: int) -> dict:
         for train_index, test_index in folds
         if events[test_index].sum() >= 2
     ]
-    # Parallelise across the grid, one thread per forest. Threading inside a
-    # single forest contends badly at this sample size and is ~2.5x slower.
-    results = Parallel(n_jobs=RSF_N_JOBS, backend=RSF_BACKEND)(
-        delayed(score_one)(params, train_index, test_index)
-        for _, params, train_index, test_index in tasks
-    )
+    if use_parallel:
+        results = Parallel(n_jobs=RSF_N_JOBS, backend=RSF_BACKEND)(
+            delayed(score_one)(params, train_index, test_index)
+            for _, params, train_index, test_index in tasks
+        )
+    else:
+        results = [
+            score_one(params, train_index, test_index)
+            for _, params, train_index, test_index in tasks
+        ]
 
     grouped: dict[int, list[float]] = {}
     for (grid_index, *_), score in zip(tasks, results):
@@ -284,6 +317,35 @@ def tune_rsf(x_train: np.ndarray, y_train: np.ndarray, seed: int) -> dict:
         if scores and np.mean(scores) > best["score"]:
             best = {"score": float(np.mean(scores)), **RSF_GRID[grid_index]}
     return best
+
+
+def _fit_rsf_outer_fold(
+    train_values: np.ndarray,
+    y_train: np.ndarray,
+    test_values: np.ndarray,
+    seed: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict, np.ndarray]:
+    """Fit and score one RSF outer fold cleanly inside a worker process (n_jobs=1)."""
+    chosen = tune_rsf(train_values, y_train, seed, use_parallel=False)
+    model = RandomSurvivalForest(
+        n_estimators=500,
+        random_state=seed,
+        n_jobs=1,
+        min_samples_leaf=chosen["min_samples_leaf"],
+        max_features=chosen["max_features"],
+    ).fit(train_values, y_train)
+    train_risk = model.predict(train_values)
+    test_risk = model.predict(test_values)
+    test_survival = survival_probabilities(model, test_values, TIME_GRID)
+    test_horizons = survival_probabilities(model, test_values, HORIZON_TIMES)
+    is_zero = bool(np.allclose(train_risk, train_risk[0]))
+    chosen["is_zero_coef"] = is_zero
+    cuts = (
+        np.array([np.nan, np.nan])
+        if is_zero
+        else np.percentile(train_risk, [100 / 3, 200 / 3])
+    )
+    return test_risk, test_survival, test_horizons, chosen, cuts
 
 
 def survival_probabilities(model, x: np.ndarray, times: np.ndarray, **kwargs) -> np.ndarray:
@@ -309,24 +371,13 @@ def fit_fold(
     x_test: pd.DataFrame,
     learner: str,
     seed: int,
-) -> tuple[np.ndarray, np.ndarray, dict]:
-    """Return standardised test risk scores, test S(t), and chosen hyperparameters."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict, np.ndarray]:
+    """Return raw out-of-fold risk score, grid S(t), exact-horizon S(t), hyperparameters, and cuts."""
     train_values = x_train.to_numpy(dtype=float)
     test_values = x_test.to_numpy(dtype=float)
 
     if learner == "rsf":
-        chosen = tune_rsf(train_values, y_train, seed)
-        with parallel_backend(RSF_BACKEND, n_jobs=RSF_N_JOBS):
-            model = RandomSurvivalForest(
-                n_estimators=500,
-                random_state=seed,
-                n_jobs=1,
-                min_samples_leaf=chosen["min_samples_leaf"],
-                max_features=chosen["max_features"],
-            ).fit(train_values, y_train)
-            train_risk = model.predict(train_values)
-            test_risk = model.predict(test_values)
-            test_survival = survival_probabilities(model, test_values, TIME_GRID)
+        return _fit_rsf_outer_fold(train_values, y_train, test_values, seed)
     elif x_train.shape[1] == 1:
         # A single covariate is not penalised - shrinkage would simply delete it.
         model = CoxPHSurvivalAnalysis(alpha=1e-6).fit(train_values, y_train)
@@ -334,12 +385,15 @@ def fit_fold(
         train_risk = model.predict(train_values)
         test_risk = model.predict(test_values)
         test_survival = survival_probabilities(model, test_values, TIME_GRID)
+        test_horizons = survival_probabilities(model, test_values, HORIZON_TIMES)
     else:
         chosen = tune_coxnet(train_values, y_train, seed)
         if chosen["alpha"] is None:
+            chosen = {**chosen, "is_zero_coef": True}
             return (
                 np.full(len(x_test), np.nan),
                 np.full((len(x_test), len(TIME_GRID)), np.nan),
+                np.full((len(x_test), len(HORIZON_TIMES)), np.nan),
                 chosen,
                 np.array([np.nan, np.nan]),
             )
@@ -355,31 +409,49 @@ def fit_fold(
         test_survival = survival_probabilities(
             model, test_values, TIME_GRID, alpha=chosen["alpha"]
         )
+        test_horizons = survival_probabilities(
+            model, test_values, HORIZON_TIMES, alpha=chosen["alpha"]
+        )
         chosen = {k: v for k, v in chosen.items() if k != "alphas"}
 
-    # Standardise on training-fold statistics only, so folds pool coherently.
-    centre = float(np.mean(train_risk))
-    spread = float(np.std(train_risk))
-    if spread > 1e-12:
-        standardised = (test_risk - centre) / spread
-        standardised_train = (train_risk - centre) / spread
-    else:
-        standardised = test_risk - centre
-        standardised_train = train_risk - centre
+    is_zero = bool(np.allclose(train_risk, train_risk[0]))
+    chosen["is_zero_coef"] = is_zero
 
     # Protocol §7.5: risk-tertile cut-points come from the TRAINING fold only and
-    # are applied to held-out patients. No full-cohort threshold search.
-    cuts = np.percentile(standardised_train, [100 / 3, 200 / 3])
-    return standardised, test_survival, chosen, cuts
+    # are applied to held-out patients. Collapsed null folds yield NaN rather than
+    # dumping all test patients into one arbitrary tertile.
+    if is_zero:
+        cuts = np.array([np.nan, np.nan])
+    else:
+        cuts = np.percentile(train_risk, [100 / 3, 200 / 3])
+    return test_risk, test_survival, test_horizons, chosen, cuts
+
+
+def holm_adjust(p_values: list[float]) -> list[float]:
+    """Exact Holm-Bonferroni step-down adjusted p-values preserving original order."""
+    m = len(p_values)
+    if m == 0:
+        return []
+    indexed = sorted(enumerate(p_values), key=lambda pair: pair[1])
+    adjusted = np.empty(m, dtype=float)
+    running_max = 0.0
+    for rank, (orig_idx, p_val) in enumerate(indexed):
+        scaled = min(1.0, float(p_val) * (m - rank))
+        running_max = max(running_max, scaled)
+        adjusted[orig_idx] = running_max
+    return adjusted.tolist()
 
 
 def evaluate(
     risk: np.ndarray,
+    raw_lp: np.ndarray,
     survival: np.ndarray,
+    horizon_survival: np.ndarray,
     y_all: np.ndarray,
+    learner: str,
     mask: np.ndarray | None = None,
 ) -> dict:
-    """Discrimination, calibration and overall accuracy for pooled predictions."""
+    """Discrimination, raw-LP calibration and overall accuracy for pooled predictions."""
     if mask is None:
         mask = np.ones(len(risk), dtype=bool)
     mask = mask & np.isfinite(risk)
@@ -419,36 +491,54 @@ def evaluate(
     else:
         result["integrated_brier"] = None
 
-    # Calibration slope: Cox regression of outcome on the out-of-fold predictor.
-    # A perfectly calibrated model gives 1.0.
-    try:
-        slope_model = CoxPHSurvivalAnalysis(alpha=1e-6).fit(
-            estimate.reshape(-1, 1), y
-        )
-        result["calibration_slope"] = float(slope_model.coef_[0])
-    except Exception:
+    # Calibration slope: Cox regression on UNSTANDARDISED out-of-fold log-hazard LP.
+    # Not applicable to RSF (summed cumulative hazard is not a Cox LP).
+    raw_est = raw_lp[mask]
+    if (
+        learner == "rsf"
+        or not np.isfinite(raw_est).all()
+        or np.allclose(raw_est, raw_est[0])
+    ):
         result["calibration_slope"] = None
-
-    # Calibration in the large: observed KM vs mean predicted survival.
-    for horizon in AUC_HORIZONS:
-        key = f"obs_exp_{horizon:g}y"
+        result["calibration_ok"] = None
+    else:
         try:
-            grid_times, survival_probability = kaplan_meier_estimator(events, times)
-            observed = float(np.interp(horizon, grid_times, survival_probability))
-            expected = float(np.mean(predicted[:, np.argmin(np.abs(TIME_GRID - horizon))]))
-            result[key] = observed / expected if expected > 0 else None
+            slope_model = CoxPHSurvivalAnalysis(alpha=1e-6).fit(
+                raw_est.reshape(-1, 1), y
+            )
+            slope = float(slope_model.coef_[0])
+            result["calibration_slope"] = slope
+            result["calibration_ok"] = bool(
+                CALIBRATION_SLOPE_BOUNDS[0] <= slope <= CALIBRATION_SLOPE_BOUNDS[1]
+            )
         except Exception:
-            result[key] = None
+            result["calibration_slope"] = None
+            result["calibration_ok"] = None
 
-    result["calibration_ok"] = (
-        result["calibration_slope"] is not None
-        and CALIBRATION_SLOPE_BOUNDS[0] <= result["calibration_slope"] <= CALIBRATION_SLOPE_BOUNDS[1]
-    )
+    # Calibration-in-the-large: right-continuous KM step survival & event O/E at exact horizons.
+    pred_horizons = horizon_survival[mask]
+    grid_times, survival_probability = kaplan_meier_estimator(events, times)
+    for h_idx, horizon in enumerate(AUC_HORIZONS):
+        oe_key = f"oe_events_{horizon:g}y"
+        diff_key = f"citl_diff_{horizon:g}y"
+        try:
+            pos_idx = int(np.searchsorted(grid_times, horizon, side="right")) - 1
+            obs_surv = 1.0 if pos_idx < 0 else float(survival_probability[pos_idx])
+            exp_surv = float(np.mean(pred_horizons[:, h_idx]))
+            obs_event = 1.0 - obs_surv
+            exp_event = 1.0 - exp_surv
+            result[oe_key] = (obs_event / exp_event) if exp_event > 1e-12 else None
+            result[diff_key] = obs_event - exp_event
+        except Exception:
+            result[oe_key] = None
+            result[diff_key] = None
+
     return result
 
 
 def paired_bootstrap(
     predictions: dict[str, np.ndarray],
+    survivals: dict[str, np.ndarray],
     y_all: np.ndarray,
     pairs: list[tuple[str, str]],
     seed: int,
@@ -459,29 +549,66 @@ def paired_bootstrap(
     times = np.array([row[1] for row in y_all])
     n = len(y_all)
 
+    obs_c: dict[str, float] = {}
+    for name, risk in predictions.items():
+        if np.isfinite(risk).all() and not np.allclose(risk, risk[0]):
+            obs_c[name] = float(concordance_index_censored(events, times, risk)[0])
+
+    upper_obs = min(times.max(), TIME_GRID[-1]) - 1e-6
+    grid_obs = (TIME_GRID >= TIME_GRID[0]) & (TIME_GRID <= upper_obs)
+    obs_ibs: dict[str, float] = {}
+    for name, surv in survivals.items():
+        if np.isfinite(surv).all():
+            try:
+                obs_ibs[name] = float(
+                    integrated_brier_score(y_all, y_all, surv[:, grid_obs], TIME_GRID[grid_obs])
+                )
+            except Exception:
+                pass
+
     per_model: dict[str, list[float]] = {name: [] for name in predictions}
     per_pair: dict[str, list[float]] = {f"{a}_minus_{b}": [] for a, b in pairs}
+    per_pair_ibs: dict[str, list[float]] = {f"{a}_minus_{b}": [] for a, b in pairs}
 
     for _ in range(N_BOOTSTRAP):
         index = rng.integers(0, n, n)
         if events[index].sum() < 2:
             continue
+        y_boot = y_all[index]
+        ev_b, tm_b = events[index], times[index]
+
         values: dict[str, float] = {}
         for name, risk in predictions.items():
             estimate = risk[index]
             if not np.isfinite(estimate).all() or np.allclose(estimate, estimate[0]):
                 continue
             try:
-                values[name] = concordance_index_censored(
-                    events[index], times[index], estimate
-                )[0]
+                values[name] = concordance_index_censored(ev_b, tm_b, estimate)[0]
             except Exception:
                 continue
         for name, value in values.items():
             per_model[name].append(value)
+
+        ibs_vals: dict[str, float] = {}
+        upper_b = min(tm_b.max(), TIME_GRID[-1]) - 1e-6
+        grid_b = (TIME_GRID >= TIME_GRID[0]) & (TIME_GRID <= upper_b)
+        if grid_b.sum() >= 2:
+            for name, surv in survivals.items():
+                sb = surv[index][:, grid_b]
+                if np.isfinite(sb).all():
+                    try:
+                        ibs_vals[name] = float(
+                            integrated_brier_score(y_boot, y_boot, sb, TIME_GRID[grid_b])
+                        )
+                    except Exception:
+                        continue
+
         for first, second in pairs:
+            key = f"{first}_minus_{second}"
             if first in values and second in values:
-                per_pair[f"{first}_minus_{second}"].append(values[first] - values[second])
+                per_pair[key].append(values[first] - values[second])
+            if first in ibs_vals and second in ibs_vals:
+                per_pair_ibs[key].append(ibs_vals[first] - ibs_vals[second])
 
     def interval(samples: list[float]) -> dict:
         if len(samples) < 100:
@@ -494,9 +621,58 @@ def paired_bootstrap(
             "upper": float(np.percentile(array, 97.5)),
         }
 
+    paired_out: dict[str, dict] = {}
+    for first, second in pairs:
+        key = f"{first}_minus_{second}"
+        samples = per_pair[key]
+        info = interval(samples)
+        obs_delta = (obs_c[first] - obs_c[second]) if (first in obs_c and second in obs_c) else None
+        if len(samples) >= 100:
+            arr = np.asarray(samples)
+            p_raw = float(
+                min(
+                    1.0,
+                    2.0
+                    * min(
+                        (np.sum(arr <= 0.0) + 1.0) / (len(arr) + 1.0),
+                        (np.sum(arr >= 0.0) + 1.0) / (len(arr) + 1.0),
+                    ),
+                )
+            )
+        else:
+            p_raw = None
+
+        ibs_info = interval(per_pair_ibs[key])
+        obs_delta_ibs = (
+            (obs_ibs[first] - obs_ibs[second]) if (first in obs_ibs and second in obs_ibs) else None
+        )
+        family = (
+            "primary"
+            if key == "M5_minus_M1"
+            else ("secondary" if key in SECONDARY_FAMILY else "sensitivity")
+        )
+        paired_out[key] = {
+            "family": family,
+            "delta_c_observed": obs_delta,
+            **info,
+            "p_raw": p_raw,
+            "p_holm": None,
+            "holm_significant": None,
+            "delta_ibs_observed": obs_delta_ibs,
+            "delta_ibs_lower": ibs_info["lower"],
+            "delta_ibs_upper": ibs_info["upper"],
+        }
+
+    sec_keys = [k for k, v in paired_out.items() if v["family"] == "secondary" and v["p_raw"] is not None]
+    if sec_keys:
+        adj = holm_adjust([paired_out[k]["p_raw"] for k in sec_keys])
+        for k, p_adj in zip(sec_keys, adj):
+            paired_out[k]["p_holm"] = p_adj
+            paired_out[k]["holm_significant"] = bool(p_adj < 0.05)
+
     return {
         "harrell_c": {name: interval(values) for name, values in per_model.items()},
-        "paired_delta_c": {name: interval(values) for name, values in per_pair.items()},
+        "paired_delta_c": paired_out,
     }
 
 
@@ -527,7 +703,7 @@ def build_models(
         ladder.update({
             "S3_M5_plus_F0": {
                 "columns": CLINICAL_M1 + m4c + F0,
-                "order": CLINICAL_M1 + F0 + m4c,
+                "order": CLINICAL_M1 + m4c + F0,
                 "role": "S3: does sampling exposure explain any gain?",
             },
             "S4_M4c_no_stain": {
@@ -564,10 +740,38 @@ def run_model(
     repeats = sorted(splits["repeat"].unique())
     accumulated_risk = np.full((len(repeats), len(patients)), np.nan)
     accumulated_survival = np.full((len(repeats), len(patients), len(TIME_GRID)), np.nan)
+    accumulated_horizons = np.full((len(repeats), len(patients), len(HORIZON_TIMES)), np.nan)
     accumulated_tertile = np.full((len(repeats), len(patients)), np.nan)
     per_fold: list[dict] = []
     chosen_records: list[dict] = []
 
+    def record_fold_result(
+        repeat_index: int,
+        repeat: int,
+        fold: int,
+        test_positions: list[int],
+        n_kept: int,
+        fold_output: tuple[np.ndarray, np.ndarray, np.ndarray, dict, np.ndarray],
+    ) -> None:
+        risk, survival, horizon_survival, chosen, cuts = fold_output
+        accumulated_risk[repeat_index, test_positions] = risk
+        if np.isfinite(cuts).all():
+            accumulated_tertile[repeat_index, test_positions] = np.digitize(risk, cuts)
+        accumulated_survival[repeat_index, test_positions] = survival
+        accumulated_horizons[repeat_index, test_positions] = horizon_survival
+        if np.isfinite(risk).all() and not np.allclose(risk, risk[0]):
+            fold_y = y_all[test_positions]
+            per_fold.append({
+                "repeat": int(repeat), "fold": int(fold), "n_features_kept": n_kept,
+                "harrell_c": float(concordance_index_censored(
+                    np.array([r[0] for r in fold_y]),
+                    np.array([r[1] for r in fold_y]),
+                    risk,
+                )[0]),
+            })
+        chosen_records.append({"repeat": int(repeat), "fold": int(fold), "n_features_kept": n_kept, **chosen})
+
+    rsf_tasks: list[tuple] = []
     for repeat_index, repeat in enumerate(repeats):
         repeat_rows = splits[splits["repeat"] == repeat]
         for fold in sorted(repeat_rows["outer_fold"].unique()):
@@ -582,10 +786,17 @@ def run_model(
             columns = [c for c in spec["columns"] if c in features.columns]
             train_subset = train_frame[columns]
 
-            # §6.1 imputation, training-fold statistics only.
-            medians = train_subset.median()
-            train_subset = train_subset.fillna(medians)
-            test_subset = test_frame[columns].fillna(medians)
+            # §6.1 imputation, training-fold statistics only (median continuous, mode categorical).
+            fill_values = {
+                col: (
+                    float(train_subset[col].mode(dropna=True).iloc[0])
+                    if col in CATEGORICAL_COLUMNS
+                    else float(train_subset[col].median())
+                )
+                for col in columns
+            }
+            train_subset = train_subset.fillna(fill_values)
+            test_subset = test_frame[columns].fillna(fill_values)
 
             # §6.2 redundancy pruning, then §6.3 scaling - both training-fold only.
             kept = prune_redundant(train_subset, spec["order"])
@@ -596,33 +807,39 @@ def run_model(
 
             seed = SEED + int(repeat) * 100 + int(fold)
             if learner == "rsf":
-                # RSF fits are slow enough that silence is indistinguishable from
-                # a hang. Emit a heartbeat per fold.
-                log(f"    {name} repeat {repeat}/{len(repeats)} fold {fold}")
-            risk, survival, chosen, cuts = fit_fold(
-                train_scaled, y_train, test_scaled, learner, seed
-            )
-            accumulated_risk[repeat_index, test_positions] = risk
-            if np.isfinite(cuts).all():
-                accumulated_tertile[repeat_index, test_positions] = np.digitize(risk, cuts)
-            accumulated_survival[repeat_index, test_positions] = survival
+                rsf_tasks.append((
+                    repeat_index, int(repeat), int(fold), test_positions, len(kept),
+                    train_scaled.to_numpy(dtype=float), y_train, test_scaled.to_numpy(dtype=float), seed,
+                ))
+            else:
+                fold_output = fit_fold(train_scaled, y_train, test_scaled, learner, seed)
+                record_fold_result(repeat_index, int(repeat), int(fold), test_positions, len(kept), fold_output)
 
-            if np.isfinite(risk).all() and not np.allclose(risk, risk[0]):
-                fold_y = y_all[test_positions]
-                per_fold.append({
-                    "repeat": int(repeat), "fold": int(fold), "n_features_kept": len(kept),
-                    "harrell_c": float(concordance_index_censored(
-                        np.array([r[0] for r in fold_y]),
-                        np.array([r[1] for r in fold_y]),
-                        risk,
-                    )[0]),
-                })
-            chosen_records.append({"repeat": int(repeat), "fold": int(fold), "n_features_kept": len(kept), **chosen})
+    if learner == "rsf" and rsf_tasks:
+        log(f"    {name} fitting {len(rsf_tasks)} outer folds across {RSF_N_JOBS} {RSF_BACKEND} workers ...")
+        rsf_outputs = Parallel(n_jobs=RSF_N_JOBS, backend=RSF_BACKEND, verbose=5)(
+            delayed(_fit_rsf_outer_fold)(tr, yt, te, s)
+            for (_, _, _, _, _, tr, yt, te, s) in rsf_tasks
+        )
+        for (repeat_index, repeat, fold, test_positions, n_kept, *_), fold_output in zip(rsf_tasks, rsf_outputs):
+            record_fold_result(repeat_index, repeat, fold, test_positions, n_kept, fold_output)
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        pooled_risk = np.nanmean(accumulated_risk, axis=0)
+        pooled_raw_lp = np.nanmean(accumulated_risk, axis=0)
         pooled_survival = np.nanmean(accumulated_survival, axis=0)
+        pooled_horizon_survival = np.nanmean(accumulated_horizons, axis=0)
+
+    # Preserve exact integer ordering of discrete fixed clinical scores (M0a, M0b)
+    # without cross-fold slope jitter breaking clinical ties.
+    if name in DISCRETE_SCORE_MODELS and len(spec["columns"]) == 1:
+        col = spec["columns"][0]
+        raw_score = features[col].to_numpy(dtype=float)
+        if np.isnan(raw_score).any():
+            raw_score = np.where(np.isnan(raw_score), float(features[col].mode(dropna=True).iloc[0]), raw_score)
+        pooled_risk = raw_score
+    else:
+        pooled_risk = pooled_raw_lp
 
     # Modal held-out tertile across repeats. Each assignment came from a
     # training-fold cut-point, so no patient's own outcome informed its group.
@@ -634,6 +851,7 @@ def run_model(
             pooled_tertile[index] = np.bincount(column.astype(int), minlength=3).argmax()
 
     fold_scores = [record["harrell_c"] for record in per_fold]
+    zero_coef_folds = int(sum(1 for record in chosen_records if record.get("is_zero_coef")))
     return {
         "model": name,
         "role": spec["role"],
@@ -641,11 +859,14 @@ def run_model(
         "median_features_kept": float(np.median([r["n_features_kept"] for r in chosen_records])),
         "learner": learner,
         "pooled_risk": pooled_risk,
+        "pooled_raw_lp": pooled_raw_lp,
         "pooled_survival": pooled_survival,
+        "pooled_horizon_survival": pooled_horizon_survival,
         "pooled_tertile": pooled_tertile,
         "per_fold_harrell_c_mean": float(np.mean(fold_scores)) if fold_scores else None,
         "per_fold_harrell_c_sd": float(np.std(fold_scores)) if fold_scores else None,
         "successful_folds": len(per_fold),
+        "zero_coef_folds": zero_coef_folds,
         "hyperparameters": chosen_records,
     }
 
@@ -666,6 +887,11 @@ def main() -> int:
     parser.add_argument("--rsf", action="store_true", help="S6: also fit RSF for M1/M4c/M5")
     parser.add_argument("--sensitivity", action="store_true", help="also fit the §9 model variants")
     parser.add_argument("--smoke", action="store_true", help="2 repeats, 100 bootstraps")
+    parser.add_argument(
+        "--allow-amended",
+        action="store_true",
+        help="Allow running when the protocol lock hash differs from split generation",
+    )
     args = parser.parse_args()
 
     global N_BOOTSTRAP
@@ -691,10 +917,14 @@ def main() -> int:
     current = protocol_lock_hash(args.protocol_md, args.protocol_yaml)
     log(f"protocol signed by {split_summary['signed_by']} on {split_summary['signed_date']}")
     if recorded != current:
-        log(f"WARNING: protocol changed since splits were generated")
-        log(f"  splits generated under: {recorded}")
-        log(f"  protocol now hashes to: {current}")
-        log("  This must be justified in §12 before results are inspected.")
+        message = (
+            "ABORT: protocol changed since splits were generated\n"
+            f"  splits generated under: {recorded}\n"
+            f"  protocol now hashes to: {current}"
+        )
+        if not args.allow_amended:
+            sys.exit(message)
+        log(f"WARNING (--allow-amended): {message}")
     else:
         log(f"protocol lock hash verified: {current[:16]}...")
 
@@ -732,8 +962,10 @@ def main() -> int:
     for name, spec in ladder.items():
         started = time.time()
         results[name] = run_model(name, spec, frame, splits, patients, y_all, "coxnet")
+        fold_c = results[name]["per_fold_harrell_c_mean"]
+        fold_c_txt = f"{fold_c:.4f}" if fold_c is not None else "n/a"
         log(f"{name:16s} {spec['role'][:38]:38s} "
-            f"per-fold C={results[name]['per_fold_harrell_c_mean']:.4f} "
+            f"per-fold C={fold_c_txt} "
             f"({time.time() - started:.0f}s)")
 
     if args.rsf:
@@ -741,20 +973,32 @@ def main() -> int:
             started = time.time()
             key = f"S6_{name}_rsf"
             results[key] = run_model(key, ladder[name], frame, splits, patients, y_all, "rsf")
+            fold_c = results[key]["per_fold_harrell_c_mean"]
+            fold_c_txt = f"{fold_c:.4f}" if fold_c is not None else "n/a"
             log(f"{key:16s} RSF ablation "
-                f"per-fold C={results[key]['per_fold_harrell_c_mean']:.4f} "
+                f"per-fold C={fold_c_txt} "
                 f"({time.time() - started:.0f}s)")
 
     log("evaluating pooled out-of-fold predictions ...")
     metrics = {
-        name: evaluate(result["pooled_risk"], result["pooled_survival"], y_all)
+        name: evaluate(
+            result["pooled_risk"],
+            result["pooled_raw_lp"],
+            result["pooled_survival"],
+            result["pooled_horizon_survival"],
+            y_all,
+            result["learner"],
+        )
         for name, result in results.items()
     }
 
     pairs = [(name, "M1") for name in results if name != "M1"]
+    if args.rsf and "S6_M5_rsf" in results and "S6_M1_rsf" in results:
+        pairs.append(("S6_M5_rsf", "S6_M1_rsf"))
     log(f"paired bootstrap, {N_BOOTSTRAP} resamples ...")
     bootstrap = paired_bootstrap(
         {name: result["pooled_risk"] for name, result in results.items()},
+        {name: result["pooled_survival"] for name, result in results.items()},
         y_all, pairs, SEED,
     )
 
@@ -782,6 +1026,8 @@ def main() -> int:
             "learner": results[name]["learner"],
             "k_declared": results[name]["n_features_declared"],
             "k_kept_median": results[name]["median_features_kept"],
+            "successful_folds": results[name]["successful_folds"],
+            "zero_coef_folds": results[name]["zero_coef_folds"],
             "harrell_c_pooled": metrics[name]["harrell_c"],
             "harrell_c_lower": bootstrap["harrell_c"][name]["lower"],
             "harrell_c_upper": bootstrap["harrell_c"][name]["upper"],
@@ -792,7 +1038,8 @@ def main() -> int:
             "integrated_brier": metrics[name]["integrated_brier"],
             "calibration_slope": metrics[name]["calibration_slope"],
             "calibration_ok": metrics[name]["calibration_ok"],
-            **{f"obs_exp_{h:g}y": metrics[name][f"obs_exp_{h:g}y"] for h in AUC_HORIZONS},
+            **{f"oe_events_{h:g}y": metrics[name][f"oe_events_{h:g}y"] for h in AUC_HORIZONS},
+            **{f"citl_diff_{h:g}y": metrics[name][f"citl_diff_{h:g}y"] for h in AUC_HORIZONS},
         }
         for name in results
     ])
@@ -801,13 +1048,21 @@ def main() -> int:
     delta = pd.DataFrame([
         {
             "comparison": key,
+            "family": value["family"],
+            "delta_c_observed": value["delta_c_observed"],
             "delta_c_mean": value["mean"],
             "delta_c_lower": value["lower"],
             "delta_c_upper": value["upper"],
+            "p_raw": value["p_raw"],
+            "p_holm": value["p_holm"],
             "excludes_zero": (
                 None if value["lower"] is None
                 else bool(value["lower"] > 0 or value["upper"] < 0)
             ),
+            "holm_significant": value["holm_significant"],
+            "delta_ibs_observed": value["delta_ibs_observed"],
+            "delta_ibs_lower": value["delta_ibs_lower"],
+            "delta_ibs_upper": value["delta_ibs_upper"],
         }
         for key, value in bootstrap["paired_delta_c"].items()
     ])
@@ -817,13 +1072,16 @@ def main() -> int:
                         TIME_COLUMN: frame[TIME_COLUMN], EVENT_COLUMN: frame[EVENT_COLUMN]})
     for name, result in results.items():
         oof[f"risk_{name}"] = result["pooled_risk"]
+        oof[f"raw_lp_{name}"] = result["pooled_raw_lp"]
         oof[f"tertile_{name}"] = result["pooled_tertile"]
-    # Survival curves on the fixed grid, for calibration plots.
+    # Survival curves on the fixed grid and exact horizons, for calibration plots.
     np.savez_compressed(
         args.out_dir / f"pooled_survival{suffix}.npz",
         time_grid=TIME_GRID,
+        horizon_times=HORIZON_TIMES,
         patient_id=np.array(patients),
         **{name: result["pooled_survival"] for name, result in results.items()},
+        **{f"{name}_horizons": result["pooled_horizon_survival"] for name, result in results.items()},
     )
     oof.to_csv(args.out_dir / f"oof_predictions{suffix}.csv", index=False)
 
@@ -875,7 +1133,9 @@ def main() -> int:
     print(display.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
     print("\nPRIMARY ESTIMAND: M5 vs M1 (paired delta Harrell C):")
     if primary.get("lower") is not None:
-        print(f"  delta C = {primary['mean']:+.4f}  95% CI [{primary['lower']:+.4f}, {primary['upper']:+.4f}]")
+        obs_dc = primary.get("delta_c_observed")
+        obs_str = f"obs={obs_dc:+.4f}, " if obs_dc is not None else ""
+        print(f"  {obs_str}boot mean={primary['mean']:+.4f}  95% CI [{primary['lower']:+.4f}, {primary['upper']:+.4f}]  p={primary.get('p_raw')}")
         verdict = "EXCLUDES zero" if (primary["lower"] > 0 or primary["upper"] < 0) else "INCLUDES zero"
         print(f"  interval {verdict}")
     print(f"\nwrote {args.out_dir}")

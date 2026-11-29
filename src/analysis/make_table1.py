@@ -21,8 +21,11 @@ released data dictionary, which is known to be wrong about the IHC columns
   * ``IPI Risk Group (4 Class)`` 0/1/2/3 = Low / Low-int / High-int / High
         verified: maps exactly onto IPI score bands 0-1 / 2 / 3 / 4-5
   * ``RIPI Risk Group`` 0/1/2 = Very good / Good / Poor
-        verified: maps exactly onto IPI score bands 0 / 1-2 / 3-5
-  * ``HANS`` 1 = GCB                             (established in verify_hans_encoding.py)
+        matches IPI score bands 0 / 1-2 / 3-5 in 208/209 patients
+        (upstream exception: patient 26851 has IPI=1/LDH missing yet RIPI=2;
+        11/203 complete-component patients also differ from canonical IPI
+        calculation in the upstream sheet, including 5 with Age==60)
+  * ``HANS`` 1 = GCB                             (verified against CD10/BCL6/MUM1)
 
 Writes:
     reports/preprint/table1_characteristics.tex   (\\input by main.tex)
@@ -321,7 +324,9 @@ def main() -> int:
         "feature more common, in cohort~A. SMDs marked $^{\\dagger}$ are "
         "multi-level distances and are therefore unsigned. "
         "\\textsuperscript{a}Reverse Kaplan--Meier estimate; overall survival is "
-        "measured from end of treatment, as released.",
+        "measured from start of treatment (verified against \\texttt{sRx} in "
+        "\\texttt{clinical\\_data.xlsx}; the upstream data dictionary erroneously "
+        "states end of treatment).",
         "\\end{table}",
         "",
     ]

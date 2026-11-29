@@ -1,5 +1,10 @@
 # DLBCL-Morph Data Audit: Clinical Table
 
+> **Erratum & Addendum (2026-11-29 zero-trust audit against `clinical_data.xlsx`):**
+> 1. **`OS` time origin is START of treatment (`sRx`), NOT end of treatment (`eRx`).** Although upstream `column_description.csv` states "from the end of treatment", direct reconciliation against `data/raw/dlbcl_morph/clinical_data.xlsx` proves `OS == (Follow-up Date or DOD - sRx) / 365.0` for **209 / 209 (100%)** patients (`max diff = 0.0049 yr` due to 2-decimal rounding; median `eRx - sRx = 0.29 yr`).
+> 2. **Accrual and follow-up dates ARE present in `clinical_data.xlsx` (Cohort-level window only; no per-patient dates are redistributed):** treatment start (`sRx`) spans **July 2000 – June 2011**, treatment end (`eRx`) **November 2000 – October 2011**, and last follow-up / death dates **February 2002 – August 2015**, alongside a `Response` column.
+> 3. **Upstream `IPI Score` / `RIPI Risk Group` anomalies in `clinical_data_cleaned.csv`:** Patient `26851` (Cohort A) has `Age=29, ECOG=0, Stage=2, EN=1, LDH=missing, IPI Score=1`, yet upstream `RIPI Risk Group=2` (Poor). Additionally, 11 of 203 complete-component patients show discrepancies between released `IPI Score` and canonical `(Age>60)+(ECOG>=2)+(LDH==1)+(EN>=2)+(Stage>=3)` (5 patients with `Age == 60` were scored +1 in the upstream release plus 6 other patients). The historical note below is preserved for traceability.
+
 **Status:** clinical-table audit and patient-level image inventory complete (updated 2026-08-28); row-level slide/stain/coordinate manifest remains.
 **Source:** `data/raw/dlbcl_morph/clinical_data_cleaned.csv` (TCIA, CC BY-NC 4.0, MD5 `9be9d237c49506db16d3c3b53825f827`; provenance in `data/raw/dlbcl_morph/PROVENANCE.md`).
 **Produced by:** `kaggle/phase_01b_dlbcl_morph_data_audit/audit_clinical.py`

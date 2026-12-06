@@ -427,6 +427,12 @@ def fit_fold(
     return test_risk, test_survival, test_horizons, chosen, cuts
 
 
+def ibs_grid_mask(max_time: float) -> np.ndarray:
+    """Mask TIME_GRID points strictly below follow-up support without truncating t=5.0."""
+    upper = min(float(max_time) - 1e-6, float(TIME_GRID[-1]))
+    return (TIME_GRID >= TIME_GRID[0]) & (TIME_GRID <= upper)
+
+
 def holm_adjust(p_values: list[float]) -> list[float]:
     """Exact Holm-Bonferroni step-down adjusted p-values preserving original order."""
     m = len(p_values)
@@ -480,8 +486,7 @@ def evaluate(
 
     predicted = survival[mask]
     if np.isfinite(predicted).all():
-        upper = min(times.max(), TIME_GRID[-1]) - 1e-6
-        grid_mask = (TIME_GRID >= TIME_GRID[0]) & (TIME_GRID <= upper)
+        grid_mask = ibs_grid_mask(float(times.max()))
         try:
             result["integrated_brier"] = float(
                 integrated_brier_score(y_all, y, predicted[:, grid_mask], TIME_GRID[grid_mask])
@@ -554,8 +559,7 @@ def paired_bootstrap(
         if np.isfinite(risk).all() and not np.allclose(risk, risk[0]):
             obs_c[name] = float(concordance_index_censored(events, times, risk)[0])
 
-    upper_obs = min(times.max(), TIME_GRID[-1]) - 1e-6
-    grid_obs = (TIME_GRID >= TIME_GRID[0]) & (TIME_GRID <= upper_obs)
+    grid_obs = ibs_grid_mask(float(times.max()))
     obs_ibs: dict[str, float] = {}
     for name, surv in survivals.items():
         if np.isfinite(surv).all():
@@ -590,8 +594,7 @@ def paired_bootstrap(
             per_model[name].append(value)
 
         ibs_vals: dict[str, float] = {}
-        upper_b = min(tm_b.max(), TIME_GRID[-1]) - 1e-6
-        grid_b = (TIME_GRID >= TIME_GRID[0]) & (TIME_GRID <= upper_b)
+        grid_b = ibs_grid_mask(float(tm_b.max()))
         if grid_b.sum() >= 2:
             for name, surv in survivals.items():
                 sb = surv[index][:, grid_b]

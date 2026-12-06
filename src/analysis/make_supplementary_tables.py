@@ -60,12 +60,13 @@ def esc(text: str) -> str:
     return out
 
 
-def num(value, places: int = 3) -> str:
-    """Format a number, rendering negatives with a LaTeX math minus."""
+def num(value, places: int = 3, signed: bool = False) -> str:
+    """Format a number, rendering signs in LaTeX math mode."""
     if pd.isna(value):
         return "---"
-    text = f"{value:.{places}f}"
-    return f"${text}$" if text.startswith("-") else text
+    fmt = f"+.{places}f" if signed else f".{places}f"
+    text = format(float(value), fmt)
+    return f"${text}$" if text.startswith(("-", "+")) else text
 
 
 def fmt_kept(value) -> str:
@@ -286,8 +287,8 @@ def s8_posthoc_table(s8: pd.DataFrame, s8_paired: pd.DataFrame) -> str:
         raw_comp = str(pr.comparison)
         left, right = raw_comp.split("_minus_", 1)
         pretty = f"{esc(left.replace('_', ' '))} $-$ {esc(right.replace('_', ' '))}"
-        dc_ci = f"{num(pr.delta_c_observed, 4)} $[{pr.delta_c_lower:+.4f}, {pr.delta_c_upper:+.4f}]$"
-        dibs_ci = f"{num(pr.delta_ibs_observed, 4)} $[{pr.delta_ibs_lower:+.4f}, {pr.delta_ibs_upper:+.4f}]$"
+        dc_ci = f"{num(pr.delta_c_observed, 4, signed=True)} $[{pr.delta_c_lower:+.4f}, {pr.delta_c_upper:+.4f}]$"
+        dibs_ci = f"{num(pr.delta_ibs_observed, 4, signed=True)} $[{pr.delta_ibs_lower:+.4f}, {pr.delta_ibs_upper:+.4f}]$"
         pair_rows.append(f"{pretty} & {dc_ci} & {pval_txt(pr.p_raw)} & {dibs_ci} \\\\")
     pair_body = "\n".join(pair_rows)
 
@@ -313,6 +314,57 @@ Diagnostic model & Harrell C [95\\% CI] & Uno C & IBS & Slope & OK \\\\
 Post-hoc paired contrast & $\\Delta$C [95\\% CI] & $p_{{\\mathrm{{raw}}}}$ & $\\Delta$IBS [95\\% CI] \\\\
 \\midrule
 {pair_body}
+\\bottomrule
+\\end{{tabular}}
+\\end{{table}}
+"""
+
+
+def oe_calibration_table(lad_a: pd.DataFrame, s8: pd.DataFrame | None) -> str:
+    """Horizon mean calibration: O/E event ratios (2, 3, 5 y) and 5-y CITL diff."""
+    rows = []
+    for mid in ORDER:
+        sel = lad_a[lad_a.model == mid]
+        if sel.empty:
+            continue
+        r = sel.iloc[0]
+        rows.append(
+            f"{esc(LABEL.get(mid, mid))} & {num(r.oe_events_2y)} & "
+            f"{num(r.oe_events_3y)} & {num(r.oe_events_5y)} & "
+            f"{num(r.citl_diff_5y, 4, signed=True)} \\\\"
+        )
+    if s8 is not None:
+        s8_labels = {
+            "S8_M1_unpen": "S8 --- M1 unpenalised Cox",
+            "S8_M1_dev": "S8 --- M1 deviance-tuned Coxnet",
+            "S8_M4c_dev": "S8 --- M4c deviance-tuned Coxnet",
+            "S8_M5_dev": "S8 --- M5 deviance-tuned (shared)",
+            "S8_M5_pf0_dev": "S8 --- M5 deviance-tuned (clinical unpenalised)",
+            "S8_M5_late_fusion": "S8 --- M5 late-fusion stack (M1 + dev M4c)",
+        }
+        rows.append(r"\midrule")
+        for _, r in s8.iterrows():
+            mid = str(r.model)
+            citl5 = num(r.citl_diff_5y, 4, signed=True) if "citl_diff_5y" in s8.columns else "---"
+            rows.append(
+                f"{esc(s8_labels.get(mid, mid))} & {num(r.oe_events_2y)} & "
+                f"{num(r.oe_events_3y)} & {num(r.oe_events_5y)} & {citl5} \\\\"
+            )
+    body = "\n".join(rows)
+    return f"""
+\\begin{{table}}[htbp]
+\\centering\\footnotesize
+\\caption{{Horizon mean calibration on cohort A ($n=170$, 58 events). O/E is the
+observed-to-expected event-incidence ratio $(1 - \\hat{{S}}_{{\\mathrm{{KM}}}}(t)) /
+(1 - \\bar{{S}}_{{\\mathrm{{pred}}}}(t))$ at $t \\in \\{{2, 3, 5\\}}$ years (target $1.000$).
+$\\mathrm{{CITL}}_{{5\\mathrm{{y}}}}$ is the 5-year observed minus mean predicted event risk
+(target $0$).}}
+\\label{{tab:sup-oe}}
+\\begin{{tabular}}{{lrrrr}}
+\\toprule
+Model & O/E (2\\,y) & O/E (3\\,y) & O/E (5\\,y) & $\\mathrm{{CITL}}_{{5\\mathrm{{y}}}}$ \\\\
+\\midrule
+{body}
 \\bottomrule
 \\end{{tabular}}
 \\end{{table}}
@@ -417,6 +469,7 @@ def main() -> None:
                      f"M5 $= {m5_c:.3f}$).", sens_ids),
         rsf_table(lad_r, pd_r),
         auc_table(lad_a),
+        oe_calibration_table(lad_a, pd.read_csv(s8_path) if s8_path.exists() else None),
         hyperparameter_table(hp_a),
     ]
     if s8_path.exists() and s8_paired_path.exists():

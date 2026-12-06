@@ -30,8 +30,10 @@ import pandas as pd
 import sklearn
 import sksurv
 from sklearn.model_selection import StratifiedKFold
+from sksurv.functions import StepFunction
 from sksurv.linear_model import CoxPHSurvivalAnalysis, CoxnetSurvivalAnalysis
 from sksurv.metrics import concordance_index_censored
+from sksurv.nonparametric import kaplan_meier_estimator
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -190,12 +192,35 @@ def preprocess_fold(
     return (tr - mu) / sd, (te - mu) / sd, kept
 
 
-def fit_unpenalised_fold(x_tr: np.ndarray, y_tr: np.ndarray, x_te: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _km_fallback_survival(y_tr: np.ndarray, n_test: int, times: np.ndarray) -> np.ndarray:
+    """Training-fold Kaplan-Meier survival fallback when all inner CV alphas fail."""
+    ev = np.array([row[0] for row in y_tr], dtype=bool)
+    tm = np.array([row[1] for row in y_tr], dtype=float)
+    uniq_t, km_s = kaplan_meier_estimator(ev, tm)
+    fn = StepFunction(uniq_t, km_s)
+    clipped = np.clip(times, fn.x[0], fn.x[-1])
+    return np.tile(fn(clipped), (n_test, 1))
+
+
+def _fold_tertile_cuts(lp_tr: np.ndarray, is_zero: bool) -> np.ndarray:
+    if is_zero:
+        return np.array([np.nan, np.nan])
+    return np.percentile(lp_tr, [100 / 3, 200 / 3])
+
+
+def fit_unpenalised_fold(
+    x_tr: np.ndarray, y_tr: np.ndarray, x_te: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict, np.ndarray]:
     model = CoxPHSurvivalAnalysis(alpha=1e-6).fit(x_tr, y_tr)
+    lp_tr = model.predict(x_tr)
+    lp_te = model.predict(x_te)
+    is_zero = bool(np.allclose(lp_tr, lp_tr[0]))
     return (
-        model.predict(x_te),
+        lp_te,
         survival_probabilities(model, x_te, TIME_GRID),
         survival_probabilities(model, x_te, HORIZON_TIMES),
+        {"learner": "unpenalised_cox", "is_zero_coef": is_zero},
+        _fold_tertile_cuts(lp_tr, is_zero),
     )
 
 
@@ -205,8 +230,23 @@ def fit_deviance_fold(
     x_te: np.ndarray,
     seed: int,
     penalty_factor: np.ndarray | None = None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict, np.ndarray]:
     chosen = tune_coxnet_deviance(x_tr, y_tr, seed, penalty_factor=penalty_factor)
+    if chosen["alpha"] is None:
+        meta = {
+            "learner": "coxnet_deviance",
+            "l1_ratio": chosen["l1_ratio"],
+            "alpha": None,
+            "score": chosen["score"],
+            "is_zero_coef": True,
+        }
+        return (
+            np.zeros(len(x_te), dtype=float),
+            _km_fallback_survival(y_tr, len(x_te), TIME_GRID),
+            _km_fallback_survival(y_tr, len(x_te), HORIZON_TIMES),
+            meta,
+            np.array([np.nan, np.nan]),
+        )
     kw_pf = {"penalty_factor": penalty_factor} if penalty_factor is not None else {}
     model = CoxnetSurvivalAnalysis(
         l1_ratio=chosen["l1_ratio"],
@@ -218,13 +258,15 @@ def fit_deviance_fold(
     lp_tr = model.predict(x_tr, alpha=chosen["alpha"])
     surv_te = survival_probabilities(model, x_te, TIME_GRID, alpha=chosen["alpha"])
     hor_te = survival_probabilities(model, x_te, HORIZON_TIMES, alpha=chosen["alpha"])
+    is_zero = bool(np.allclose(lp_tr, lp_tr[0]))
     meta = {
+        "learner": "coxnet_deviance",
         "l1_ratio": chosen["l1_ratio"],
         "alpha": chosen["alpha"],
         "score": chosen["score"],
-        "is_zero_coef": bool(np.allclose(lp_tr, lp_tr[0])),
+        "is_zero_coef": is_zero,
     }
-    return lp_te, surv_te, hor_te, meta
+    return lp_te, surv_te, hor_te, meta, _fold_tertile_cuts(lp_tr, is_zero)
 
 
 def fit_late_fusion_fold(
@@ -234,7 +276,7 @@ def fit_late_fusion_fold(
     x_img_te: np.ndarray,
     y_tr: np.ndarray,
     seed: int,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict, np.ndarray]:
     """Stack fold-internal unpenalised clinical LP and inner-CV deviance M4c LP."""
     events_tr = np.array([row[0] for row in y_tr], dtype=bool)
     inner_folds = list(
@@ -248,22 +290,26 @@ def fit_late_fusion_fold(
         oof_clin[ite] = c_mod.predict(x_clin_tr[ite])
 
         chosen_i = tune_coxnet_deviance(x_img_tr[itr], y_tr[itr], seed + fi + 1)
-        i_mod = CoxnetSurvivalAnalysis(
-            l1_ratio=chosen_i["l1_ratio"], alphas=chosen_i["alphas"]
-        ).fit(x_img_tr[itr], y_tr[itr])
-        oof_img[ite] = i_mod.predict(x_img_tr[ite], alpha=chosen_i["alpha"])
+        if chosen_i["alpha"] is not None:
+            i_mod = CoxnetSurvivalAnalysis(
+                l1_ratio=chosen_i["l1_ratio"], alphas=chosen_i["alphas"]
+            ).fit(x_img_tr[itr], y_tr[itr])
+            oof_img[ite] = i_mod.predict(x_img_tr[ite], alpha=chosen_i["alpha"])
 
     # Fit outer-train clinical & image models to score held-out outer fold.
     clin_full = CoxPHSurvivalAnalysis(alpha=1e-6).fit(x_clin_tr, y_tr)
     te_clin_lp = clin_full.predict(x_clin_te)
 
     chosen_img_full = tune_coxnet_deviance(x_img_tr, y_tr, seed)
-    img_full = CoxnetSurvivalAnalysis(
-        l1_ratio=chosen_img_full["l1_ratio"], alphas=chosen_img_full["alphas"]
-    ).fit(x_img_tr, y_tr)
-    te_img_lp = img_full.predict(x_img_te, alpha=chosen_img_full["alpha"])
+    if chosen_img_full["alpha"] is not None:
+        img_full = CoxnetSurvivalAnalysis(
+            l1_ratio=chosen_img_full["l1_ratio"], alphas=chosen_img_full["alphas"]
+        ).fit(x_img_tr, y_tr)
+        te_img_lp = img_full.predict(x_img_te, alpha=chosen_img_full["alpha"])
+    else:
+        te_img_lp = np.zeros(len(x_img_te), dtype=float)
 
-    if np.allclose(oof_img, oof_img[0]) or np.std(oof_img) <= 1e-12:
+    if np.allclose(oof_img, oof_img[0]) or np.std(oof_img) <= 1e-12 or chosen_img_full["alpha"] is None:
         # Image features carried zero variance inside training CV; stack degenerates to clinical LP.
         meta_x_tr = oof_clin.reshape(-1, 1)
         meta_x_te = te_clin_lp.reshape(-1, 1)
@@ -274,14 +320,18 @@ def fit_late_fusion_fold(
         img_used = True
 
     meta_model = CoxPHSurvivalAnalysis(alpha=1e-6).fit(meta_x_tr, y_tr)
+    lp_tr = meta_model.predict(meta_x_tr)
     lp_te = meta_model.predict(meta_x_te)
     surv_te = survival_probabilities(meta_model, meta_x_te, TIME_GRID)
     hor_te = survival_probabilities(meta_model, meta_x_te, HORIZON_TIMES)
+    is_zero = bool(np.allclose(lp_tr, lp_tr[0]))
     return lp_te, surv_te, hor_te, {
+        "learner": "late_fusion_cox",
         "img_used_in_stack": img_used,
         "stack_coef_clin": float(meta_model.coef_[0]),
         "stack_coef_img": float(meta_model.coef_[1]) if img_used else 0.0,
-    }
+        "is_zero_coef": is_zero,
+    }, _fold_tertile_cuts(lp_tr, is_zero)
 
 
 def main() -> int:
@@ -345,9 +395,11 @@ def main() -> int:
             "lp": np.full((len(repeats), len(patients)), np.nan),
             "surv": np.full((len(repeats), len(patients), len(TIME_GRID)), np.nan),
             "hor": np.full((len(repeats), len(patients), len(HORIZON_TIMES)), np.nan),
+            "tertile": np.full((len(repeats), len(patients)), np.nan),
             "fold_c": [],
             "kept": [],
             "zero": 0,
+            "hyper": [],
         }
         for name in specs
     }
@@ -374,12 +426,17 @@ def main() -> int:
             pf_m5 = np.array([0.0 if c in CLINICAL_M1 else 1.0 for c in m5_kept], dtype=float)
 
             # 1. Unpenalised M1
-            lp, sv, hr = fit_unpenalised_fold(X_clin_tr, y_tr, X_clin_te)
+            lp, sv, hr, meta, cuts = fit_unpenalised_fold(X_clin_tr, y_tr, X_clin_te)
             accum["S8_M1_unpen"]["kept"].append(len(clin_kept))
             accum["S8_M1_unpen"]["lp"][ri, te_pos] = lp
             accum["S8_M1_unpen"]["surv"][ri, te_pos] = sv
             accum["S8_M1_unpen"]["hor"][ri, te_pos] = hr
+            if np.isfinite(cuts).all():
+                accum["S8_M1_unpen"]["tertile"][ri, te_pos] = np.digitize(lp, cuts)
             accum["S8_M1_unpen"]["fold_c"].append(float(concordance_index_censored(ev_te, tm_te, lp)[0]))
+            accum["S8_M1_unpen"]["hyper"].append(
+                {"repeat": int(repeat), "fold": int(fold), "n_features_kept": len(clin_kept), **meta}
+            )
 
             # 2-4. Deviance-tuned Coxnet models
             for mname, Xtr, Xte, pf, n_kept in [
@@ -388,27 +445,46 @@ def main() -> int:
                 ("S8_M5_dev", X_m5_tr, X_m5_te, None, len(m5_kept)),
                 ("S8_M5_pf0_dev", X_m5_tr, X_m5_te, pf_m5, len(m5_kept)),
             ]:
-                lp, sv, hr, meta = fit_deviance_fold(Xtr, y_tr, Xte, seed, penalty_factor=pf)
+                lp, sv, hr, meta, cuts = fit_deviance_fold(Xtr, y_tr, Xte, seed, penalty_factor=pf)
                 accum[mname]["kept"].append(n_kept)
                 accum[mname]["lp"][ri, te_pos] = lp
                 accum[mname]["surv"][ri, te_pos] = sv
                 accum[mname]["hor"][ri, te_pos] = hr
+                if np.isfinite(cuts).all():
+                    accum[mname]["tertile"][ri, te_pos] = np.digitize(lp, cuts)
                 if meta["is_zero_coef"]:
                     accum[mname]["zero"] += 1
                 elif not np.allclose(lp, lp[0]):
                     accum[mname]["fold_c"].append(float(concordance_index_censored(ev_te, tm_te, lp)[0]))
+                accum[mname]["hyper"].append(
+                    {"repeat": int(repeat), "fold": int(fold), "n_features_kept": n_kept, **meta}
+                )
 
             # 5. Late fusion stack
-            lp, sv, hr, meta = fit_late_fusion_fold(X_clin_tr, X_clin_te, X_img_tr, X_img_te, y_tr, seed)
+            lp, sv, hr, meta, cuts = fit_late_fusion_fold(X_clin_tr, X_clin_te, X_img_tr, X_img_te, y_tr, seed)
             accum["S8_M5_late_fusion"]["kept"].append(len(clin_kept) + len(img_kept))
             accum["S8_M5_late_fusion"]["lp"][ri, te_pos] = lp
             accum["S8_M5_late_fusion"]["surv"][ri, te_pos] = sv
             accum["S8_M5_late_fusion"]["hor"][ri, te_pos] = hr
+            if np.isfinite(cuts).all():
+                accum["S8_M5_late_fusion"]["tertile"][ri, te_pos] = np.digitize(lp, cuts)
             accum["S8_M5_late_fusion"]["fold_c"].append(float(concordance_index_censored(ev_te, tm_te, lp)[0]))
+            accum["S8_M5_late_fusion"]["hyper"].append(
+                {"repeat": int(repeat), "fold": int(fold), "n_features_kept": len(clin_kept) + len(img_kept), **meta}
+            )
 
     pooled_lp = {name: np.nanmean(d["lp"], axis=0) for name, d in accum.items()}
     pooled_surv = {name: np.nanmean(d["surv"], axis=0) for name, d in accum.items()}
     pooled_hor = {name: np.nanmean(d["hor"], axis=0) for name, d in accum.items()}
+    pooled_tertile: dict[str, np.ndarray] = {}
+    for name, d in accum.items():
+        tert = np.full(len(patients), np.nan)
+        for index in range(len(patients)):
+            col = d["tertile"][:, index]
+            col = col[np.isfinite(col)]
+            if len(col):
+                tert[index] = np.bincount(col.astype(int), minlength=3).argmax()
+        pooled_tertile[name] = tert
 
     metrics = {
         name: evaluate(pooled_lp[name], pooled_lp[name], pooled_surv[name], pooled_hor[name], y_all, "cox")
@@ -441,10 +517,38 @@ def main() -> int:
             "calibration_slope": metrics[name]["calibration_slope"],
             "calibration_ok": metrics[name]["calibration_ok"],
             **{f"oe_events_{h:g}y": metrics[name][f"oe_events_{h:g}y"] for h in AUC_HORIZONS},
+            **{f"citl_diff_{h:g}y": metrics[name][f"citl_diff_{h:g}y"] for h in AUC_HORIZONS},
         }
         for name in specs
     ])
     ladder_df.to_csv(out_dir / "model_ladder_cohortA_s8_posthoc.csv", index=False)
+
+    oof = pd.DataFrame({
+        "patient_id": patients,
+        TIME_COLUMN: frame[TIME_COLUMN],
+        EVENT_COLUMN: frame[EVENT_COLUMN],
+    })
+    for name in specs:
+        oof[f"risk_{name}"] = pooled_lp[name]
+        oof[f"raw_lp_{name}"] = pooled_lp[name]
+        oof[f"tertile_{name}"] = pooled_tertile[name]
+    oof.to_csv(out_dir / "oof_predictions_cohortA_s8_posthoc.csv", index=False)
+
+    np.savez_compressed(
+        out_dir / "pooled_survival_cohortA_s8_posthoc.npz",
+        time_grid=TIME_GRID,
+        horizon_times=HORIZON_TIMES,
+        patient_id=np.array(patients),
+        **{name: pooled_surv[name] for name in specs},
+        **{f"{name}_horizons": pooled_hor[name] for name in specs},
+    )
+
+    hyper_df = pd.DataFrame([
+        {"model": name, **record}
+        for name in specs
+        for record in accum[name]["hyper"]
+    ])
+    hyper_df.to_csv(out_dir / "hyperparameters_cohortA_s8_posthoc.csv", index=False)
 
     paired_df = pd.DataFrame([
         {

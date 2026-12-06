@@ -214,7 +214,7 @@ def main() -> int:
         p_values[model] = p_value
     figure.suptitle(
         f"Overall survival by held-out risk tertile, cohort {args.cohort}\n"
-        "cut-points derived inside training folds only (full follow-up to 13.9 y)",
+        "cut-points derived inside training folds only (plotted 0–10 y; log-rank to 13.9 y)",
         fontsize=11,
     )
     figure.tight_layout(rect=(0, 0, 1, 0.93))

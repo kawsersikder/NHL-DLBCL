@@ -21,6 +21,7 @@ from src.analysis.run_e009_ladder import (  # noqa: E402
     TIME_GRID,
     evaluate,
     holm_adjust,
+    ibs_grid_mask,
     protocol_lock_hash,
     prune_redundant,
     run_model,
@@ -151,6 +152,14 @@ class Study1PipelineTests(unittest.TestCase):
         chosen = tune_coxnet(x, y, seed=42)
         self.assertIsNotNone(chosen["alpha"])
         self.assertTrue(np.isfinite(chosen["score"]))
+
+    def test_ibs_grid_mask_keeps_five_year_endpoint(self) -> None:
+        mask_full = ibs_grid_mask(13.88)
+        self.assertEqual(int(mask_full.sum()), 50)
+        self.assertTrue(bool(mask_full[-1]))
+        mask_at_five = ibs_grid_mask(5.0)
+        self.assertEqual(int(mask_at_five.sum()), 49)
+        self.assertFalse(bool(mask_at_five[-1]))
 
     def test_protocol_lock_hash_matches_split_summary(self) -> None:
         summary = json.loads(

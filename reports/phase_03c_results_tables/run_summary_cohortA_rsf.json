@@ -25,9 +25,9 @@
     "p_raw": 0.21578421578421578,
     "p_holm": null,
     "holm_significant": null,
-    "delta_ibs_observed": -0.003477014858405264,
-    "delta_ibs_lower": -0.011101577580544718,
-    "delta_ibs_upper": 0.001570638306198139
+    "delta_ibs_observed": -0.0034078817773146725,
+    "delta_ibs_lower": -0.011011128286952127,
+    "delta_ibs_upper": 0.0016556523393579797
   },
   "models_fitted": [
     "M0a",

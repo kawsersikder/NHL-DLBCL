@@ -32,6 +32,9 @@
 /data/raw/gse181063/*
 !/data/raw/gse181063/PROVENANCE.md
 
+# --- Processed embeddings & intermediate arrays: large derived binaries ------
+/data/processed/
+
 # --- Study 2 source downloads: about 282 MB, re-downloadable -----------------
 # GEO series and platform files, PMC full texts and the GSE31312 supplement.
 # GSE181063_RawData.txt.gz alone (134 MB) exceeds GitHub's file size limit.

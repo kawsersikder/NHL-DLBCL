@@ -1,0 +1,26 @@
+{
+  "experiment": "S9_fm_comparator_virchow2",
+  "post_hoc": true,
+  "model_key": "virchow2",
+  "embed_dim": 2560,
+  "skip_abmil": false,
+  "cohort": "A",
+  "patients": 170,
+  "events": 58,
+  "repeats_run": 10,
+  "seed": 20260830,
+  "n_bootstrap": 1000,
+  "protocol_lock_hash": "94c9a6ef3a3a75ef2dfde58b7fa8e64ace8d664d5938313921d3a178465c2221",
+  "split_ids_sha256": "ff22e9826533116d817f90153ee77ff82eb3a5f99269ad0577edd58de324961e",
+  "embeddings_sha256": "717e64463a5490849439ecb08605038502c0e9f0392b434737a31f2c410aedc4",
+  "patch_index_sha256": "57fcfd2efbf5cb6bdbc5c6ce5237820c77619b5bf40a5bdc09c6c3b56bac097c",
+  "patch_qc_sha256": "c71d7fe0b411f54d07edd42110c21a37d7317db0c072def75a361010fa6467ef",
+  "runtime_seconds": 3136.58,
+  "environment": {
+    "python": "3.13.9",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "scikit_learn": "1.9.0",
+    "scikit_survival": "0.28.0"
+  }
+}

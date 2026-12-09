@@ -1,10 +1,10 @@
-"""Generate the LaTeX supplementary tables from the frozen E-009 result CSVs.
+"""Generate the LaTeX supplementary tables from the frozen result CSVs.
 
 Every number in the supplement is emitted directly from
 ``reports/phase_03c_results_tables/`` so that nothing is hand-transcribed and
-the supplement can be regenerated if an artifact is ever corrected.
+the supplement can be regenerated cleanly if an artifact is updated.
 
-Writes: reports/preprint/supplementary_tables.tex  (\\input by main.tex)
+Writes: reports/preprint/supplementary_tables.tex  (\\input by supplement.tex)
 
 Usage:
     python src/analysis/make_supplementary_tables.py
@@ -19,43 +19,55 @@ ROOT = Path(__file__).resolve().parents[2]
 TABLES = ROOT / "reports/phase_03c_results_tables"
 OUT = ROOT / "reports/preprint/supplementary_tables.tex"
 
-# Readable labels for every model id that appears in any ladder file.
 LABEL = {
-    "M0a": "M0a --- IPI score",
-    "M0b": "M0b --- R-IPI group",
-    "M1": "M1 --- Clinical Cox",
-    "M2": "M2 --- Released geometry",
-    "M3": "M3 --- Global entropy",
-    "M4a": "M4a --- Morphology only",
-    "M4b": "M4b --- Packing only",
-    "M4c": "M4c --- Image (primary)",
-    "M5": "M5 --- Clinical + image",
-    "S3_M5_plus_F0": "S3 --- M5 + F0 exposure covariates",
-    "S4_M4c_no_stain": "S4 --- M4c without stain (F1b)",
-    "S5_M2_no_position": "S5 --- M2 without positional columns",
-    "S7_central": "S7 --- Central tendency only",
-    "S7_spread": "S7 --- Spread / heterogeneity only",
-    "S6_M1_rsf": "S6 --- M1, random survival forest",
-    "S6_M4c_rsf": "S6 --- M4c, random survival forest",
-    "S6_M5_rsf": "S6 --- M5, random survival forest",
+    "M0a": "M0a: IPI score",
+    "M0b": "M0b: R-IPI group",
+    "M1": "M1: Clinical Cox",
+    "M2": "M2: Released geometry",
+    "M3": "M3: Global entropy",
+    "M4a": "M4a: Morphology only",
+    "M4b": "M4b: Packing only",
+    "M4c": "M4c: Image (primary)",
+    "M5": "M5: Clinical + image",
+    "S3_M5_plus_F0": "S3: M5 + F0 exposure covariates",
+    "S4_M4c_no_stain": "S4: M4c without stain (F1b)",
+    "S5_M2_no_position": "S5: M2 without positional columns",
+    "S7_central": "S7: Central tendency only",
+    "S7_spread": "S7: Spread / heterogeneity only",
+    "S6_M1_rsf": "S6: M1, random survival forest",
+    "S6_M4c_rsf": "S6: M4c, random survival forest",
+    "S6_M5_rsf": "S6: M5, random survival forest",
 }
 
-# Ladder display order (best-to-worst on cohort A, matching the main text).
 ORDER = ["M1", "M5", "M0a", "M0b", "M4c", "M4b", "M2", "M4a", "M3"]
 
 CORE_COMPARISONS = [
-    "M5_minus_M1", "M0a_minus_M1", "M0b_minus_M1", "M4c_minus_M1",
-    "M4b_minus_M1", "M2_minus_M1", "M4a_minus_M1", "M3_minus_M1",
+    "M5_minus_M1",
+    "M0a_minus_M1",
+    "M0b_minus_M1",
+    "M4c_minus_M1",
+    "M4b_minus_M1",
+    "M2_minus_M1",
+    "M4a_minus_M1",
+    "M3_minus_M1",
 ]
 
 
 def esc(text: str) -> str:
     """Escape LaTeX special characters in free text."""
     out = str(text)
-    for a, b in [("\\", r"\textbackslash{}"), ("&", r"\&"), ("%", r"\%"),
-                 ("$", r"\$"), ("#", r"\#"), ("_", r"\_"), ("{", r"\{"),
-                 ("}", r"\}"), ("~", r"\textasciitilde{}"),
-                 ("^", r"\textasciicircum{}")]:
+    for a, b in [
+        ("\\", r"\textbackslash{}"),
+        ("&", r"\&"),
+        ("%", r"\%"),
+        ("$", r"\$"),
+        ("#", r"\#"),
+        ("_", r"\_"),
+        ("{", r"\{"),
+        ("}", r"\}"),
+        ("~", r"\textasciitilde{}"),
+        ("^", r"\textasciicircum{}"),
+    ]:
         out = out.replace(a, b)
     return out
 
@@ -63,49 +75,50 @@ def esc(text: str) -> str:
 def num(value, places: int = 3, signed: bool = False) -> str:
     """Format a number, rendering signs in LaTeX math mode."""
     if pd.isna(value):
-        return "---"
+        return "--"
     fmt = f"+.{places}f" if signed else f".{places}f"
     text = format(float(value), fmt)
     return f"${text}$" if text.startswith(("-", "+")) else text
 
 
 def fmt_kept(value) -> str:
-    """Format median kept feature counts, preserving half-integers cleanly."""
+    """Format median kept feature counts cleanly."""
     if pd.isna(value):
-        return "---"
+        return "--"
     val = float(value)
     return str(int(round(val))) if abs(val - round(val)) < 1e-6 else f"{val:.1f}"
 
 
-def ci(row, lo: str, hi: str) -> str:
+def ci(row, lo: str, hi: str, places: int = 3) -> str:
     if pd.isna(row[lo]) or pd.isna(row[hi]):
-        return "---"
-    return f"$[{row[lo]:.3f}, {row[hi]:.3f}]$"
+        return "--"
+    return f"$[{row[lo]:.{places}f}, {row[hi]:.{places}f}]$"
 
 
-def ci_signed(row, lo: str, hi: str) -> str:
-    """CI with explicit signs, for paired differences."""
+def ci_signed(row, lo: str, hi: str, places: int = 3) -> str:
+    """CI with explicit signs for paired differences."""
     if pd.isna(row[lo]) or pd.isna(row[hi]):
-        return "---"
-    return f"$[{row[lo]:+.3f}, {row[hi]:+.3f}]$"
+        return "--"
+    return f"$[{row[lo]:+.{places}f}, {row[hi]:+.{places}f}]$"
 
 
 def ok(flag) -> str:
     if pd.isna(flag):
-        return "---"
+        return "--"
     truthy = str(flag).strip().lower() in {"true", "1", "yes"}
     return r"\checkmark" if truthy else r"$\times$"
 
 
 def pval_txt(value) -> str:
     if pd.isna(value):
-        return "---"
+        return "--"
     v = float(value)
     return "$<0.001$" if v < 0.001 else f"{v:.3f}"
 
 
-def ladder_table(df: pd.DataFrame, label: str, caption: str,
-                 order: list[str] | None = None) -> str:
+def ladder_table(
+    df: pd.DataFrame, label: str, caption: str, order: list[str] | None = None
+) -> str:
     rows = []
     seq = order if order is not None else list(df.model)
     for mid in seq:
@@ -170,20 +183,19 @@ Model & 1\\,y\\textsuperscript{{*}} & 2\\,y & 3\\,y & 5\\,y \\\\
 """
 
 
-def paired_across_cohorts(a: pd.DataFrame, b: pd.DataFrame,
-                          c: pd.DataFrame) -> str:
+def paired_across_cohorts(a: pd.DataFrame, b: pd.DataFrame, c: pd.DataFrame) -> str:
     def cell(df, comp):
         sel = df[df.comparison == comp]
         if sel.empty:
-            return "---"
+            return "--"
         r = sel.iloc[0]
         val = r.delta_c_observed if "delta_c_observed" in df.columns else r.delta_c_mean
-        return f"{num(val)} {ci_signed(r, 'delta_c_lower', 'delta_c_upper')}"
+        return f"{num(val, signed=True)} {ci_signed(r, 'delta_c_lower', 'delta_c_upper')}"
 
     def holm_cell(df, comp):
         sel = df[df.comparison == comp]
         if sel.empty or "p_holm" not in df.columns:
-            return "---"
+            return "--"
         return pval_txt(sel.iloc[0].p_holm)
 
     rows = []
@@ -214,9 +226,11 @@ Comparison & A ($n=170$) & $p_{{\\mathrm{{Holm}}}}$ (A) & B ($n=169$) & C ($n=16
 
 
 def rsf_table(rsf: pd.DataFrame, paired: pd.DataFrame) -> str:
-    pairs = {"S6_M1_rsf": "S6_M1_rsf_minus_M1",
-             "S6_M4c_rsf": "S6_M4c_rsf_minus_M1",
-             "S6_M5_rsf": "S6_M5_rsf_minus_M1"}
+    pairs = {
+        "S6_M1_rsf": "S6_M1_rsf_minus_M1",
+        "S6_M4c_rsf": "S6_M4c_rsf_minus_M1",
+        "S6_M5_rsf": "S6_M5_rsf_minus_M1",
+    }
     rows = []
     for mid, comp in pairs.items():
         sel = rsf[rsf.model == mid]
@@ -224,15 +238,15 @@ def rsf_table(rsf: pd.DataFrame, paired: pd.DataFrame) -> str:
             continue
         r = sel.iloc[0]
         p = paired[paired.comparison == comp]
-        delta = "---"
+        delta = "--"
         if not p.empty:
             pr = p.iloc[0]
             val = pr.delta_c_observed if "delta_c_observed" in paired.columns else pr.delta_c_mean
-            delta = f"{num(val)} {ci_signed(pr, 'delta_c_lower', 'delta_c_upper')}"
+            delta = f"{num(val, signed=True)} {ci_signed(pr, 'delta_c_lower', 'delta_c_upper')}"
         rows.append(
             f"{esc(LABEL.get(mid, mid))} & {num(r.harrell_c_pooled)} "
             f"{ci(r, 'harrell_c_lower', 'harrell_c_upper')} & {num(r.uno_c)} & "
-            f"{num(r.integrated_brier)} & --- & --- & {delta} \\\\"
+            f"{num(r.integrated_brier)} & -- & -- & {delta} \\\\"
         )
     within = paired[paired.comparison == "S6_M5_rsf_minus_S6_M1_rsf"]
     within_note = ""
@@ -247,7 +261,7 @@ def rsf_table(rsf: pd.DataFrame, paired: pd.DataFrame) -> str:
     return f"""
 \\begin{{table}}[htbp]
 \\centering\\scriptsize
-\\caption{{Sensitivity S6 --- random survival forest (500 trees), cohort A. RSF
+\\caption{{Sensitivity S6: random survival forest (500 trees), cohort A. RSF
 has lower Harrell C than Coxnet on every model, and Cox linear-predictor
 calibration slope is not applicable to cumulative-hazard forest predictions.{within_note}}}
 \\label{{tab:sup-rsf}}
@@ -264,12 +278,12 @@ Model & Harrell C [95\\% CI] & Uno C & IBS & Slope & OK & $\\Delta$C vs M1 [95\\
 
 def s8_posthoc_table(s8: pd.DataFrame, s8_paired: pd.DataFrame) -> str:
     s8_labels = {
-        "S8_M1_unpen": "S8 --- M1 unpenalised Cox",
-        "S8_M1_dev": "S8 --- M1 deviance-tuned Coxnet",
-        "S8_M4c_dev": "S8 --- M4c deviance-tuned Coxnet",
-        "S8_M5_dev": "S8 --- M5 deviance-tuned (shared)",
-        "S8_M5_pf0_dev": "S8 --- M5 deviance-tuned (clinical unpenalised)",
-        "S8_M5_late_fusion": "S8 --- M5 late-fusion stack (M1 + dev M4c)",
+        "S8_M1_unpen": "S8: M1 unpenalised Cox",
+        "S8_M1_dev": "S8: M1 deviance-tuned Coxnet",
+        "S8_M4c_dev": "S8: M4c deviance-tuned Coxnet",
+        "S8_M5_dev": "S8: M5 deviance-tuned (shared)",
+        "S8_M5_pf0_dev": "S8: M5 deviance-tuned (clinical unpenalised)",
+        "S8_M5_late_fusion": "S8: M5 late-fusion stack (M1 + dev M4c)",
     }
     rows = []
     for _, r in s8.iterrows():
@@ -287,8 +301,8 @@ def s8_posthoc_table(s8: pd.DataFrame, s8_paired: pd.DataFrame) -> str:
         raw_comp = str(pr.comparison)
         left, right = raw_comp.split("_minus_", 1)
         pretty = f"{esc(left.replace('_', ' '))} $-$ {esc(right.replace('_', ' '))}"
-        dc_ci = f"{num(pr.delta_c_observed, 4, signed=True)} $[{pr.delta_c_lower:+.4f}, {pr.delta_c_upper:+.4f}]$"
-        dibs_ci = f"{num(pr.delta_ibs_observed, 4, signed=True)} $[{pr.delta_ibs_lower:+.4f}, {pr.delta_ibs_upper:+.4f}]$"
+        dc_ci = f"{num(pr.delta_c_observed, 4, signed=True)} {ci_signed(pr, 'delta_c_lower', 'delta_c_upper', 4)}"
+        dibs_ci = f"{num(pr.delta_ibs_observed, 4, signed=True)} {ci_signed(pr, 'delta_ibs_lower', 'delta_ibs_upper', 4)}"
         pair_rows.append(f"{pretty} & {dc_ci} & {pval_txt(pr.p_raw)} & {dibs_ci} \\\\")
     pair_body = "\n".join(pair_rows)
 
@@ -320,6 +334,130 @@ Post-hoc paired contrast & $\\Delta$C [95\\% CI] & $p_{{\\mathrm{{raw}}}}$ & $\\
 """
 
 
+def s9_fm_table() -> str:
+    """Post-hoc S9 pathology foundation-model table across all 3 FMs and 5 variants."""
+    fm_meta = [
+        ("phikon_v2", "Phikon-v2 (1024-d)"),
+        ("virchow2", "Virchow2 (2560-d)"),
+        ("uni2_h", "UNI2-h (1536-d)"),
+    ]
+    var_labels = {
+        "mean_ridge": "Mean-pool SVD-ridge",
+        "mean_pf0": "Clinical (pf=0) + mean SVD-ridge",
+        "mean_late_fusion": "Mean-pool late fusion",
+        "abmil": "Gated ABMIL",
+        "abmil_late_fusion": "ABMIL late fusion",
+    }
+    rows: list[str] = []
+    for fm_key, fm_name in fm_meta:
+        lad = pd.read_csv(TABLES / f"model_ladder_cohortA_s9_{fm_key}.csv")
+        prd = pd.read_csv(TABLES / f"paired_differences_cohortA_s9_{fm_key}.csv").set_index("comparison")
+        for _, r in lad.iterrows():
+            mid = str(r.model)
+            suffix = mid.replace(f"S9_{fm_key}_", "")
+            comp_key = f"{mid}_minus_S8_M1_dev"
+            if comp_key in prd.index:
+                pr = prd.loc[comp_key]
+                dc_txt = (
+                    f"{num(pr.delta_c_observed, 4, signed=True)} "
+                    f"{ci_signed(pr, 'delta_c_lower', 'delta_c_upper', 4)}"
+                )
+                p_txt = pval_txt(pr.p_raw)
+            else:
+                dc_txt = "--"
+                p_txt = "--"
+            rows.append(
+                f"{esc(fm_name)} & {esc(var_labels.get(suffix, suffix))} & "
+                f"{num(r.harrell_c_pooled)} {ci(r, 'harrell_c_lower', 'harrell_c_upper')} & "
+                f"{num(r.integrated_brier, 4)} & {num(r.calibration_slope, 2)} & "
+                f"{ok(r.calibration_ok)} & {dc_txt} & {p_txt} \\\\"
+            )
+        if fm_key != fm_meta[-1][0]:
+            rows.append(r"\midrule")
+
+    body = "\n".join(rows)
+    return f"""
+\\begin{{table}}[htbp]
+\\centering\\scriptsize
+\\setlength{{\\tabcolsep}}{{2.8pt}}
+\\caption{{Post-hoc S9 pathology foundation-model benchmark (cohort A,
+$n=170$, 58 events, 29{{,}}464 quality-filtered patches). Image-only embeddings
+fail calibration under both SVD-ridge Cox and gated ABMIL, and combined models
+show no improvement over deviance-tuned clinical M1 ($0.693$).}}
+\\label{{tab:sup-s9}}
+\\resizebox{{\\linewidth}}{{!}}{{
+\\begin{{tabular}}{{lllrrclr}}
+\\toprule
+Encoder & Head & C [95\\% CI] & IBS & Slope & OK & $\\Delta$C vs S8 M1 [95\\% CI] & $p_{{\\mathrm{{raw}}}}$ \\\\
+\\midrule
+{body}
+\\bottomrule
+\\end{{tabular}}
+}}
+\\end{{table}}
+"""
+
+
+def mde_tables() -> str:
+    """Emit empirical paired precision bounds and Cohort-A Monte Carlo power curve."""
+    emp = pd.read_csv(TABLES / "mde_precision_empirical_cohortA.csv")
+    mc = pd.read_csv(TABLES / "mde_power_curve_cohortA.csv")
+
+    emp_rows = []
+    for _, r in emp.iterrows():
+        cname = esc(str(r.contrast).replace("_minus_", " - ").replace("_", " "))
+        emp_rows.append(
+            f"{cname} & {num(r.delta_c_observed, 4, signed=True)} & "
+            f"{num(r.bootstrap_se, 4)} & {num(r.ustat_se, 4)} & "
+            f"{ci_signed(r, 'ci_lower', 'ci_upper_ruled_out', 4)} & "
+            f"{num(r.mde_80_twosided_alpha005, 3)} \\\\"
+        )
+    emp_body = "\n".join(emp_rows)
+
+    mc_rows = []
+    for target_dc, grp in mc.groupby("target_delta_c", sort=True):
+        o = grp[grp.regime == "oracle_1df"].iloc[0]
+        r10 = grp[grp.regime == "ridge_10df"].iloc[0]
+        mc_rows.append(
+            f"{target_dc:.2f} & {float(o.gamma):.3f} & "
+            f"{num(o.mean_obs_delta_c, 4, signed=True)} & {float(o.power_twosided_alpha005):.3f} & "
+            f"{float(o.power_onesided_alpha005):.3f} & "
+            f"{num(r10.mean_obs_delta_c, 4, signed=True)} & {float(r10.power_twosided_alpha005):.3f} & "
+            f"{float(r10.power_onesided_alpha005):.3f} \\\\"
+        )
+    mc_body = "\n".join(mc_rows)
+
+    return f"""
+\\begin{{table}}[htbp]
+\\centering\\scriptsize
+\\setlength{{\\tabcolsep}}{{3.2pt}}
+\\caption{{Minimum-detectable-effect (MDE) and empirical precision audit on
+cohort A ($n=170$, 58 deaths). Top: observed paired contrasts, bootstrap and
+paired U-statistic standard errors, upper 95\\% confidence limits ruled out, and
+empirical 80\\% power MDE ($2.802 \\times \\mathrm{{SE}}$). Bottom: Cohort-A-matched
+Monte Carlo power curve (1{{,}}000 cohorts per point, baseline clinical
+$\\mathrm{{C}}=0.7000$, event rate $34.1\\%$).}}
+\\label{{tab:sup-mde}}
+\\begin{{tabular}}{{lrrrlr}}
+\\toprule
+Contrast & $\\Delta$C obs & Boot SE & U SE & 95\\% CI (upper ruled out) & 80\\% MDE \\\\
+\\midrule
+{emp_body}
+\\bottomrule
+\\end{{tabular}}
+
+\\vspace{{0.7em}}
+\\begin{{tabular}}{{rrrrrrrr}}
+\\toprule
+$\\Delta$C & $\\gamma$ & Orac. $\\Delta$C & Orac. 2s & Orac. 1s & Rdg10 $\\Delta$C & Rdg10 2s & Rdg10 1s \\\\
+\\midrule
+{mc_body}
+\\bottomrule
+\\end{{tabular}}
+\\end{{table}}
+"""
+
+
 def oe_calibration_table(lad_a: pd.DataFrame, s8: pd.DataFrame | None) -> str:
     """Horizon mean calibration: O/E event ratios (2, 3, 5 y) and 5-y CITL diff."""
     rows = []
@@ -335,17 +473,17 @@ def oe_calibration_table(lad_a: pd.DataFrame, s8: pd.DataFrame | None) -> str:
         )
     if s8 is not None:
         s8_labels = {
-            "S8_M1_unpen": "S8 --- M1 unpenalised Cox",
-            "S8_M1_dev": "S8 --- M1 deviance-tuned Coxnet",
-            "S8_M4c_dev": "S8 --- M4c deviance-tuned Coxnet",
-            "S8_M5_dev": "S8 --- M5 deviance-tuned (shared)",
-            "S8_M5_pf0_dev": "S8 --- M5 deviance-tuned (clinical unpenalised)",
-            "S8_M5_late_fusion": "S8 --- M5 late-fusion stack (M1 + dev M4c)",
+            "S8_M1_unpen": "S8: M1 unpenalised Cox",
+            "S8_M1_dev": "S8: M1 deviance-tuned Coxnet",
+            "S8_M4c_dev": "S8: M4c deviance-tuned Coxnet",
+            "S8_M5_dev": "S8: M5 deviance-tuned (shared)",
+            "S8_M5_pf0_dev": "S8: M5 deviance-tuned (clinical unpenalised)",
+            "S8_M5_late_fusion": "S8: M5 late-fusion stack (M1 + dev M4c)",
         }
         rows.append(r"\midrule")
         for _, r in s8.iterrows():
             mid = str(r.model)
-            citl5 = num(r.citl_diff_5y, 4, signed=True) if "citl_diff_5y" in s8.columns else "---"
+            citl5 = num(r.citl_diff_5y, 4, signed=True) if "citl_diff_5y" in s8.columns else "--"
             rows.append(
                 f"{esc(s8_labels.get(mid, mid))} & {num(r.oe_events_2y)} & "
                 f"{num(r.oe_events_3y)} & {num(r.oe_events_5y)} & {citl5} \\\\"
@@ -378,14 +516,12 @@ def hyperparameter_table(hp: pd.DataFrame) -> str:
         if sel.empty:
             continue
         kept = sel.n_features_kept
-        # `learner` is recorded only for the single-covariate models, which are
-        # fitted unpenalised; everything else uses the protocol default.
         learners = sel.learner.dropna()
         learner = learners.mode().iloc[0] if len(learners) else "coxnet"
         l1 = sel.l1_ratio.dropna()
         alpha = sel.alpha.dropna()
-        l1_txt = f"{l1.mode().iloc[0]:g}" if len(l1) else "---"
-        alpha_txt = f"{alpha.median():.4g}" if len(alpha) else "---"
+        l1_txt = f"{l1.mode().iloc[0]:g}" if len(l1) else "--"
+        alpha_txt = f"{alpha.median():.4g}" if len(alpha) else "--"
         rows.append(
             f"{esc(LABEL.get(mid, mid))} & {esc(learner)} & "
             f"{fmt_kept(kept.median())} & [{int(kept.min())}, {int(kept.max())}] & "
@@ -396,7 +532,7 @@ def hyperparameter_table(hp: pd.DataFrame) -> str:
 \\begin{{table}}[htbp]
 \\centering\\footnotesize
 \\caption{{Fold-internal model selection across all 50 outer folds, cohort A.
-``kept'' is the number of columns surviving Spearman redundancy pruning at
+``kept'' is the median count of columns surviving Spearman redundancy pruning at
 $|\\rho| > 0.90$; $\\ell_1$ ratio and $\\alpha$ are the modal and median values
 chosen by inner-fold cross-validation. Single-covariate models are fitted
 unpenalised.}}
@@ -431,8 +567,13 @@ def main() -> None:
     s8_path = TABLES / "model_ladder_cohortA_s8_posthoc.csv"
     s8_paired_path = TABLES / "paired_differences_cohortA_s8_posthoc.csv"
 
-    sens_ids = ["S3_M5_plus_F0", "S4_M4c_no_stain", "S5_M2_no_position",
-                "S7_central", "S7_spread"]
+    sens_ids = [
+        "S3_M5_plus_F0",
+        "S4_M4c_no_stain",
+        "S5_M2_no_position",
+        "S7_central",
+        "S7_spread",
+    ]
 
     m1_c = float(lad_a.loc[lad_a.model == "M1", "harrell_c_pooled"].iloc[0])
     m4c_c = float(lad_a.loc[lad_a.model == "M4c", "harrell_c_pooled"].iloc[0])
@@ -444,29 +585,39 @@ def main() -> None:
         "%  Do not edit by hand. Regenerate from the frozen result CSVs instead.",
         "% ======================================================================",
         "",
-        r"\clearpage",
-        r"\appendix",
-        r"\section{Supplementary tables}",
+        r"\section*{Supplementary Tables}",
         "",
         r"\begin{sloppypar}",
         "All values are emitted directly from the result tables under",
         r"\texttt{reports/\allowbreak phase\_03c\_\allowbreak results\_tables/}.",
         "Cohorts B and C are the pre-specified quality-control sensitivity",
-        "analyses defined before outcome access; S3--S7 are the pre-specified",
-        "model variants, and S8 is a post-hoc diagnostic amendment.",
+        "analyses defined before outcome access. S3--S7 are pre-specified model",
+        "variants; S8 and S9 are post-hoc diagnostic extensions.",
         r"\end{sloppypar}",
         "",
-        ladder_table(lad_b, "tab:sup-cohortB",
-                     "Full model ladder, cohort B ($n=169$; excludes patient "
-                     "26807, the single failed representative panel).", ORDER),
-        ladder_table(lad_c, "tab:sup-cohortC",
-                     "Full model ladder, cohort C ($n=168$; excludes patients "
-                     "26807 and 13957).", ORDER),
+        ladder_table(
+            lad_b,
+            "tab:sup-cohortB",
+            "Full model ladder, cohort B ($n=169$; excludes patient "
+            "26807, the single failed representative panel).",
+            ORDER,
+        ),
+        ladder_table(
+            lad_c,
+            "tab:sup-cohortC",
+            "Full model ladder, cohort C ($n=168$; excludes patients "
+            "26807 and 13957).",
+            ORDER,
+        ),
         paired_across_cohorts(pd_a, pd_b, pd_c),
-        ladder_table(lad_s, "tab:sup-sens",
-                     f"Pre-specified model variants S3--S7, cohort A (compare "
-                     f"against M1 $= {m1_c:.3f}$, M4c $= {m4c_c:.3f}$, and "
-                     f"M5 $= {m5_c:.3f}$).", sens_ids),
+        ladder_table(
+            lad_s,
+            "tab:sup-sens",
+            f"Pre-specified model variants S3--S7, cohort A (compare "
+            f"against M1 $= {m1_c:.3f}$, M4c $= {m4c_c:.3f}$, and "
+            f"M5 $= {m5_c:.3f}$).",
+            sens_ids,
+        ),
         rsf_table(lad_r, pd_r),
         auc_table(lad_a),
         oe_calibration_table(lad_a, pd.read_csv(s8_path) if s8_path.exists() else None),
@@ -474,6 +625,8 @@ def main() -> None:
     ]
     if s8_path.exists() and s8_paired_path.exists():
         parts.append(s8_posthoc_table(pd.read_csv(s8_path), pd.read_csv(s8_paired_path)))
+    parts.append(s9_fm_table())
+    parts.append(mde_tables())
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(parts) + "\n", encoding="utf-8")
@@ -481,11 +634,6 @@ def main() -> None:
     n_tables = sum(p.count(r"\begin{table}") for p in parts)
     print(f"wrote {OUT.relative_to(ROOT)}")
     print(f"  tables emitted : {n_tables}")
-    print(f"  cohort B rows  : {len(lad_b)}")
-    print(f"  cohort C rows  : {len(lad_c)}")
-    print(f"  sens rows used : {len(sens_ids)}")
-    print(f"  rsf rows       : {len(lad_r[lad_r.model.str.startswith('S6')])}")
-    print(f"  hyperparam rows: {len(hp_a)}")
 
 
 if __name__ == "__main__":

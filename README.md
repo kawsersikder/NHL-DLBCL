@@ -5,19 +5,27 @@ Code, protocols and results for two studies on evaluation rigour in diffuse larg
 - **Study 1** asks whether nuclear morphology from H&E slides adds prognostic value beyond clinical factors.
 - **Study 2** audits hidden sample overlap between public DLBCL gene-expression cohorts and measures how often the literature treats overlapping cohorts as independent.
 
-**Status:** The Study 1 manuscript is complete and will be shared once the preprint is posted. Study 2 is in progress.
+**Status:** Study 1 manuscript and analyses are complete (sole-author preprint prepared; `445/445` manuscript checks verified). Study 2 is in progress.
 
 ## Key findings
 
 ### Study 1: H&E morphology and overall survival
 
-- **Cohort.** DLBCL-Morph is a public single-centre US cohort (treatment start July 2000 to June 2011; follow-up through August 2015). 170 patients have H&E tissue-microarray images, with 58 overall-survival events measured from start of treatment (up to 13.9 years follow-up).
-- **Pipeline.** U-Net and watershed segmentation of 30,007 patches gave about 1.96 million nuclei and 65 patient-level features.
-- **Protocol.** The analysis plan was hash-locked before any outcome data was read. Post-audit implementation fixes and post-hoc diagnostic sensitivity (`S8`) are documented in `reports/phase_03c_post_audit_erratum_and_amendment.md`.
-- **Primary result.** Image features did not improve on the clinical model. The paired difference in out-of-fold C-index was ΔC = −0.028 (95% CI −0.071 to +0.013, p = 0.216). Paired ΔIBS also spanned zero (−0.0034, 95% CI −0.0110 to +0.0017).
-- **Clinical baseline.** The Harrell-C-tuned clinical model reached C = 0.700 with over-shrunk predictions (raw-LP slope 1.61). Every image-only model scored between 0.469 and 0.593. All image-only models failed calibration. Post-hoc partial-likelihood deviance tuning (`S8`) restored clinical calibration (slope 1.06, C = 0.693). It confirmed no added value from image features (clinical-unpenalised M5 vs unpenalised M1: ΔC = −0.0022, 95% CI −0.0204 to +0.0149).
-- **Reproducibility.** A published geometric baseline fell from C = 0.635 to 0.512 under fold-safe refitting. An earlier 0.282 smoke-test note on HoLy-Net `he.tar` was retracted after checking the source files. That single tile had a corrupted upstream mask. On valid LyNSeC tiles, `he.tar` reaches mean Dice 0.899.
-- **Power.** With 58 events, the study could detect a large improvement only. It cannot rule out a small one.
+| Branch / Model | Cohort A (`n=170`, 58 events) | Paired ΔC vs clinical baseline [95% CI] |
+|---|---|---|
+| **Primary Clinical (`M1`)** | C = `0.700` [0.619, 0.769], slope `1.61` | Reference |
+| **Primary Clinical + Image (`M5`)** | C = `0.671` [0.587, 0.749], slope `1.10` | `−0.0282` [−0.0707, +0.0134], `p = 0.216` |
+| **Handcrafted Image-Only (`M4c`, `M4b`, `M4a`, `M2`, `M3`)** | C = `0.469`–`0.593` (all fail calibration) | `−0.107` to `−0.231` |
+| **Post-hoc Deviance `S8` (`S8_M5_pf0_dev` vs `S8_M1_unpen`)** | Clinical `S8_M1_dev` C = `0.693` (slope `1.06`) | `−0.0022` [−0.0204, +0.0149], `p = 0.849` |
+| **Post-hoc FMs `S9` (`Phikon-v2`, `Virchow2`, `UNI2-h`)** | Image-only C = `0.435`–`0.519` (all fail calibration) | `−0.0034` / `−0.0010` / `−0.0038` (`p >= 0.505`) |
+| **Published Geometry `M2` Decomposition** | `0.6358` → `0.5108` → `0.4845` → `0.5312` → `0.5124` | Efron optimism (`−0.1250`) + leaked QT (`−0.0263`) |
+
+- **Cohort.** DLBCL-Morph is a public single-centre US cohort (treatment start July 2000 to June 2011; follow-up through August 2015). Exactly 170 of 209 patients have H&E tissue-microarray patches (`30,007` patches; `29,464` quality-filtered), with 58 overall-survival events measured from start of treatment (`sRx`, up to 13.9 years follow-up).
+- **Pipeline & Protocol.** U-Net and watershed segmentation of 30,007 patches yielded 1,959,950 nuclei and 65 patient-level features. The primary Protocol v1.1 plan was SHA-256 hash-locked before reading any outcomes. Post-audit implementation repairs and post-hoc sensitivity analyses (`S8`, `S9`, MDE, and M2 decomposition) are documented in `reports/phase_03c_post_audit_erratum_and_amendment.md`.
+- **Primary Result.** Handcrafted H&E features added no prognostic value over clinical covariates (`ΔC = −0.0282`, 95% CI `−0.0707` to `+0.0134`, `p = 0.216`; `ΔIBS = −0.0034`, 95% CI `−0.0110` to `+0.0017`). All five image-only models scored between `0.469` and `0.593` and failed calibration.
+- **Post-hoc Foundation Models (`S9`) & Deviance Diagnostics (`S8`).** Partial-likelihood deviance tuning (`S8`) restored clinical calibration (slope `1.06`, `C = 0.693`) while confirming zero incremental gain (`ΔC = −0.0022`). Across `Phikon-v2` (1024-d), `Virchow2` (2560-d, 40×-native), and `UNI2-h` (1536-d), image-only SVD-ridge and gated ABMIL predictors remained near chance (`C = 0.435`–`0.519`, matching the external ImmunoBench DLBCL-Morph range `0.485`–`0.598`), and clinical-plus-embedding models yielded `ΔC = −0.0034` (`p = 0.539`), `−0.0010` (`p = 0.889`), and `−0.0038` (`p = 0.505`) against `S8_M1_dev`.
+- **Power & Empirical Precision (`MDE`).** In a Cohort-A-calibrated Monte Carlo power curve (`1,000` cohorts per point, baseline `C = 0.7000`, event rate `34.1%`), 58 events provide 80% two-sided power (`alpha = 0.05`) only for true gains `ΔC >= +0.0755` (`oracle_1df`) or `>= +0.0917` (`ridge_10df`). Empirically, however, high baseline-model correlation yields tight paired SEs, so the upper 95% confidence bounds exclude any true improvement above `+0.0134` (`M5`) and `+0.0060` to `+0.0108` across all three foundation models.
+- **Reproducibility & HoLy-Net Erratum.** Stepwise decomposition of the published Stanford geometric baseline shows how `0.6358` drops to `0.5108` (`−0.1250`) when replacing Efron's in-sample bootstrap optimism with frozen 5×10 CV, and falls further to `0.4845` (`−0.0263`) when moving the dataset-wide `QuantileTransformer` inside training folds (`0.5312` after Spearman pruning + z-scaling; `0.5124` under locked `M2` Coxnet). Separately, an earlier `0.282` smoke-test note on HoLy-Net `he.tar` was retracted after verifying it stemmed from one corrupted upstream LyNSeC mask (`0_l2.npy`); on valid LyNSeC tiles, `he.tar` achieves mean Dice `0.899`.
 
 ### Study 2: Hidden overlap between public expression cohorts
 
@@ -62,11 +70,18 @@ NHL-DLBCL/
 
 2. **Download the data.** Follow `data/raw/dlbcl_morph/PROVENANCE.md` for DLBCL-Morph and `models/PROVENANCE.md` for the segmentation weights. Each file lists its source, licence and checksums.
 3. **Run the pipeline.** Heavy compute runs on Kaggle with a T4 GPU. `kaggle/README.md` lists the phases in order, and each phase folder has its own runbook.
-4. **Run the survival analysis and post-hoc diagnostic.** The signed protocol is `reports/phase_03b_statistical_analysis_protocol.md`. The frozen splits are in `data/manifests/split_ids.csv`. The run order is in `kaggle/phase_03b_survival_analysis/README.md`. Post-hoc deviance-tuned diagnostics run via `python src/analysis/run_s8_posthoc_diagnostics.py`.
+4. **Run the survival analysis and post-hoc extensions.** The signed protocol is `reports/phase_03b_statistical_analysis_protocol.md`. The frozen splits are in `data/manifests/split_ids.csv`. The run order is in `kaggle/phase_03b_survival_analysis/README.md` (for `S9` FM embedding extraction, see `kaggle/phase_03_morphology_survival/README_S9_FM.md`). Post-hoc analyses run via:
+   ```bash
+   python src/analysis/run_s8_posthoc_diagnostics.py
+   python src/analysis/run_s9_fm_comparator.py
+   python src/analysis/run_mde_precision_analysis.py
+   python src/analysis/run_m2_leakage_decomposition.py
+   ```
 5. **Run automated checks.**
    ```bash
-   python -m unittest discover -s tests -v
+   python -m pytest tests/test_study1_pipeline.py tests/test_s9_fm_comparator.py tests/test_mde_and_m2_decomp.py -v
    python src/analysis/verify_protocol_partition.py
+   python src/analysis/audit_manuscript_numbers.py
    python cohort_audit/tests/smoke_test_synthetic.py
    ```
 6. **Run the cohort audit.** The scripts in `cohort_audit/src/` are numbered in run order; `cohort_audit/README.md` gives the order and inputs. Raw GEO and PMC downloads are not included. Download hashes are recorded in the scan and pilot manifests.
@@ -94,4 +109,4 @@ If you use this code or these results, please cite the repository. Citation meta
 
 **Kawser Sikder**
 Department of Electrical and Computer Engineering, North South University, Dhaka, Bangladesh
-[GitHub](https://github.com/kawsersikder) · [LinkedIn](https://www.linkedin.com/in/kawsersikder)
+Email: `kawser.sikder@northsouth.edu` · [ORCID `0009-0000-7775-372X`](https://orcid.org/0009-0000-7775-372X) · [GitHub](https://github.com/kawsersikder) · [LinkedIn](https://www.linkedin.com/in/kawsersikder)

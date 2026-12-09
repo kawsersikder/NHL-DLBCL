@@ -1,0 +1,80 @@
+{
+  "protocol_lock_hash": "94c9a6ef3a3a75ef2dfde58b7fa8e64ace8d664d5938313921d3a178465c2221",
+  "cohort": "A",
+  "n_patients": 170,
+  "n_events": 58,
+  "e002_bootstraps": 1000,
+  "rows": [
+    {
+      "step": "1_published_optimism_qt_leaked",
+      "description": "Dataset-wide QuantileTransformer + Cox(pen=0) + Efron 1000-bootstrap optimism",
+      "c_index": 0.635789999546557,
+      "ci_lower": 0.5746763736910296,
+      "ci_upper": 0.6924478033482331,
+      "c_apparent": 0.7846560070412205,
+      "optimism": 0.14886600749466355,
+      "calibration_slope": null,
+      "n_features_median": 44.0,
+      "delta_from_prev": 0.0,
+      "delta_from_step1": 0.0
+    },
+    {
+      "step": "2_leaked_qt_frozen_cv_unpen",
+      "description": "Dataset-wide QuantileTransformer + alpha=1e-4 Cox on frozen 5x10 CV (isolates in-sample bootstrap optimism)",
+      "c_index": 0.5107818688572686,
+      "ci_lower": 0.4299714820063657,
+      "ci_upper": 0.5874852943690642,
+      "c_apparent": null,
+      "optimism": null,
+      "per_fold_c_mean": 0.5025183286317868,
+      "calibration_slope": -0.00879898039759621,
+      "n_features_median": 44.0,
+      "delta_from_prev": -0.1250081306892884,
+      "delta_from_step1": -0.1250081306892884
+    },
+    {
+      "step": "3_fold_safe_qt_frozen_cv_unpen",
+      "description": "Fold-internal QuantileTransformer + alpha=1e-4 Cox on frozen 5x10 CV (isolates QT leakage)",
+      "c_index": 0.48452398415725395,
+      "ci_lower": 0.4005329528626727,
+      "ci_upper": 0.5645115655537595,
+      "c_apparent": null,
+      "optimism": null,
+      "per_fold_c_mean": 0.497589055851563,
+      "calibration_slope": -0.01342822912566023,
+      "n_features_median": 44.0,
+      "delta_from_prev": -0.026257884700014666,
+      "delta_from_step1": -0.15126601538930307
+    },
+    {
+      "step": "4_fold_safe_std_pruned_frozen_cv_unpen",
+      "description": "Fold-internal Spearman |rho|>0.90 pruning + z-scaling + alpha=1e-4 Cox on frozen 5x10 CV",
+      "c_index": 0.5311720698254364,
+      "ci_lower": 0.44956444568105697,
+      "ci_upper": 0.6073490428175686,
+      "c_apparent": null,
+      "optimism": null,
+      "per_fold_c_mean": 0.5405280877999977,
+      "calibration_slope": 0.021532528444887924,
+      "n_features_median": 17.0,
+      "delta_from_prev": 0.04664808566818246,
+      "delta_from_step1": -0.1046179297211206
+    },
+    {
+      "step": "5_protocol_v1_1_M2_coxnet",
+      "description": "Locked Protocol v1.1 M2 (fold-internal pruning + z-scaling + Harrell-C Coxnet)",
+      "c_index": 0.5123954818835265,
+      "ci_lower": 0.4260911709852678,
+      "ci_upper": 0.6004102686697597,
+      "c_apparent": null,
+      "optimism": null,
+      "per_fold_c_mean": 0.5334085546050381,
+      "calibration_slope": -0.5213748786924624,
+      "n_features_median": 17.0,
+      "delta_from_prev": -0.01877658794190995,
+      "delta_from_step1": -0.12339451766303056
+    }
+  ],
+  "runtime_sec": 70.07,
+  "csv_sha256": "1c21abd52bb44a0f0a5b4551cdedc4b1c47455eaeb9bac22bb60c8ae4f4e4427"
+}

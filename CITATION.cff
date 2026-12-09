@@ -10,6 +10,7 @@ authors:
   - family-names: Sikder
     given-names: Kawser
     affiliation: "Department of Electrical and Computer Engineering, North South University"
+    orcid: "https://orcid.org/0009-0000-7775-372X"
 year: 2026
 license: MIT
 repository-code: "https://github.com/kawsersikder/NHL-DLBCL"

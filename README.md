@@ -1,5 +1,7 @@
 # NHL-DLBCL: Leakage-Safe Prognostic Modelling in Diffuse Large B-Cell Lymphoma
 
+[![DOI](https://zenodo.org/badge/github/1396430909.svg)](https://doi.org/10.5281/zenodo.24997662)
+
 Code, protocols and results for two studies on evaluation rigour in diffuse large B-cell lymphoma (DLBCL) research.
 
 - **Study 1** asks whether nuclear morphology from H&E slides adds prognostic value beyond clinical factors.
@@ -103,7 +105,7 @@ AI tools were used for help with coding and documentation. The segmentation QC r
 
 ## Citation
 
-If you use this code or these results, please cite the repository. Citation metadata is in `CITATION.cff`. A manuscript reference will be added once the preprint is posted.
+If you use this code or these results, please cite the archived release (`v1.0.0`, DOI [`10.5281/zenodo.24997663`](https://doi.org/10.5281/zenodo.24997663); all-versions concept DOI [`10.5281/zenodo.24997662`](https://doi.org/10.5281/zenodo.24997662)). Machine-readable citation metadata is in `CITATION.cff`. A manuscript reference will be added once the preprint is posted.
 
 ## Author
 

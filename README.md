@@ -7,27 +7,28 @@ Code, protocols and results for two studies on evaluation rigour in diffuse larg
 - **Study 1** asks whether nuclear morphology from H&E slides adds prognostic value beyond clinical factors.
 - **Study 2** audits hidden sample overlap between public DLBCL gene-expression cohorts and measures how often the literature treats overlapping cohorts as independent.
 
-**Status:** Study 1 manuscript and analyses are complete (sole-author preprint prepared; `445/445` manuscript checks verified). Study 2 is in progress.
+**Status:** Study 1 manuscript and analyses are complete (sole-author preprint prepared; `452/452` manuscript checks verified). Study 2 is in progress.
 
 ## Key findings
 
 ### Study 1: H&E morphology and overall survival
 
-| Branch / Model | Cohort A (`n=170`, 58 events) | Paired ΔC vs clinical baseline [95% CI] |
+| Branch / Model | Cohort A (`n=170`, 58 events) | Paired ΔC vs matched clinical baseline [95% CI] |
 |---|---|---|
 | **Primary Clinical (`M1`)** | C = `0.700` [0.619, 0.769], slope `1.61` | Reference |
 | **Primary Clinical + Image (`M5`)** | C = `0.671` [0.587, 0.749], slope `1.10` | `−0.0282` [−0.0707, +0.0134], `p = 0.216` |
-| **Handcrafted Image-Only (`M4c`, `M4b`, `M4a`, `M2`, `M3`)** | C = `0.469`–`0.593` (all fail calibration) | `−0.107` to `−0.231` |
-| **Post-hoc Deviance `S8` (`S8_M5_pf0_dev` vs `S8_M1_unpen`)** | Clinical `S8_M1_dev` C = `0.693` (slope `1.06`) | `−0.0022` [−0.0204, +0.0149], `p = 0.849` |
-| **Post-hoc FMs `S9` (`Phikon-v2`, `Virchow2`, `UNI2-h`)** | Image-only C = `0.435`–`0.519` (all fail calibration) | `−0.0034` / `−0.0010` / `−0.0038` (`p >= 0.505`) |
-| **Published Geometry `M2` Decomposition** | `0.6358` → `0.5108` → `0.4845` → `0.5312` → `0.5124` | Efron optimism (`−0.1250`) + leaked QT (`−0.0263`) |
+| **Handcrafted Image-Only (`M4c`, `M4b`, `M4a`, `M2`, `M3`)** | C = `0.469`–`0.593` (all fail calibration) | `−0.107` to `−0.231` vs `M1` |
+| **Post-hoc Deviance `S8` (`S8_M5_pf0_dev` vs `S8_M1_unpen`)** | `S8_M1_unpen` C = `0.690` (`0.82`); `S8_M1_dev` C = `0.693` (`1.06`) | `−0.0022` [−0.0204, +0.0149], `p = 0.849` |
+| **Post-hoc FMs `S9` SVD-Ridge (`Phikon-v2`, `Virchow2`, `UNI2-h`)** | Image-only C = `0.435`–`0.515` (all fail calibration) | `−0.0010` / `+0.0013` / `−0.0015` vs `S8_M1_unpen` (`p >= 0.511`) |
+| **Post-hoc FMs `S9` ABMIL Late Fusion (`S8_M1_unpen` ref)** | Image-only C = `0.488`–`0.519` (all fail calibration) | `−0.0060` (`p=0.126`) / `−0.0059` (`p=0.046`) / `−0.0060` (`p=0.032`) |
+| **Published Geometry `M2` Decomposition** | `0.6358` → `0.5108` → `0.4845` → `0.5312` → `0.5124` | Efron optimism at 1.32 EPV (`−0.1250`) + QT step (`−0.0263`) |
 
-- **Cohort.** DLBCL-Morph is a public single-centre US cohort (treatment start July 2000 to June 2011; follow-up through August 2015). Exactly 170 of 209 patients have H&E tissue-microarray patches (`30,007` patches; `29,464` quality-filtered), with 58 overall-survival events measured from start of treatment (`sRx`, up to 13.9 years follow-up).
-- **Pipeline & Protocol.** U-Net and watershed segmentation of 30,007 patches yielded 1,959,950 nuclei and 65 patient-level features. The primary Protocol v1.1 plan was SHA-256 hash-locked before reading any outcomes. Post-audit implementation repairs and post-hoc sensitivity analyses (`S8`, `S9`, MDE, and M2 decomposition) are documented in `reports/phase_03c_post_audit_erratum_and_amendment.md`.
+- **Cohort.** DLBCL-Morph is a public single-centre US cohort (treatment start July 2000 to June 2011; follow-up through August 2015). 170 of 209 patients have H&E tissue-microarray patches (`30,007` patches; `29,464` quality-filtered), with 58 overall-survival events measured from start of treatment (`sRx`, up to 13.9 years follow-up).
+- **Pipeline & Post-Unblinding Repairs.** U-Net and watershed segmentation of 30,007 patches yielded 1,959,950 nuclei and 65 patient-level features. The primary Protocol v1.1 plan was SHA-256 hash-locked before reading any outcomes. Seven post-unblinding code bug fixes (`2026-11-29` audit; pre-repair primary `M5 − M1` bootstrap mean `ΔC = −0.0231 [−0.0499, +0.0008]` vs post-repair observed `−0.0282 [−0.0707, +0.0134]`) and post-hoc sensitivity analyses (`S8`, `S9`, MDE, and M2 decomposition) are documented in `reports/phase_03c_post_audit_erratum_and_amendment.md`.
 - **Primary Result.** Handcrafted H&E features added no prognostic value over clinical covariates (`ΔC = −0.0282`, 95% CI `−0.0707` to `+0.0134`, `p = 0.216`; `ΔIBS = −0.0034`, 95% CI `−0.0110` to `+0.0017`). All five image-only models scored between `0.469` and `0.593` and failed calibration.
-- **Post-hoc Foundation Models (`S9`) & Deviance Diagnostics (`S8`).** Partial-likelihood deviance tuning (`S8`) restored clinical calibration (slope `1.06`, `C = 0.693`) while confirming zero incremental gain (`ΔC = −0.0022`). Across `Phikon-v2` (1024-d), `Virchow2` (2560-d, 40×-native), and `UNI2-h` (1536-d), image-only SVD-ridge and gated ABMIL predictors remained near chance (`C = 0.435`–`0.519`, matching the external ImmunoBench DLBCL-Morph range `0.485`–`0.598`), and clinical-plus-embedding models yielded `ΔC = −0.0034` (`p = 0.539`), `−0.0010` (`p = 0.889`), and `−0.0038` (`p = 0.505`) against `S8_M1_dev`.
-- **Power & Empirical Precision (`MDE`).** In a Cohort-A-calibrated Monte Carlo power curve (`1,000` cohorts per point, baseline `C = 0.7000`, event rate `34.1%`), 58 events provide 80% two-sided power (`alpha = 0.05`) only for true gains `ΔC >= +0.0755` (`oracle_1df`) or `>= +0.0917` (`ridge_10df`). Empirically, however, high baseline-model correlation yields tight paired SEs, so the upper 95% confidence bounds exclude any true improvement above `+0.0134` (`M5`) and `+0.0060` to `+0.0108` across all three foundation models.
-- **Reproducibility & HoLy-Net Erratum.** Stepwise decomposition of the published Stanford geometric baseline shows how `0.6358` drops to `0.5108` (`−0.1250`) when replacing Efron's in-sample bootstrap optimism with frozen 5×10 CV, and falls further to `0.4845` (`−0.0263`) when moving the dataset-wide `QuantileTransformer` inside training folds (`0.5312` after Spearman pruning + z-scaling; `0.5124` under locked `M2` Coxnet). Separately, an earlier `0.282` smoke-test note on HoLy-Net `he.tar` was retracted after verifying it stemmed from one corrupted upstream LyNSeC mask (`0_l2.npy`); on valid LyNSeC tiles, `he.tar` achieves mean Dice `0.899`.
+- **Post-hoc Foundation Models (`S9`) & Deviance Diagnostics (`S8`).** Partial-likelihood deviance tuning (`S8`) restored clinical calibration (slope `1.06`, `C = 0.693`) while confirming zero incremental gain (`ΔC = −0.0022`). Across `Phikon-v2` (1024-d), `Virchow2` (2560-d, 40×-native), and `UNI2-h` (1536-d), image-only SVD-ridge and gated ABMIL predictors remained near or below chance (`C = 0.435`–`0.519`), and SVD-ridge clinical-plus-embedding models yielded `ΔC = −0.0010` (`p = 0.651`), `+0.0013` (`p = 0.783`), and `−0.0015` (`p = 0.511`) against matched unpenalised `S8_M1_unpen` (`0.690`); ABMIL late fusion yielded `ΔC = −0.0059` to `−0.0060` (`p = 0.032` to `0.126`).
+- **Post-hoc Simulated Power & Empirical Precision (`MDE`).** In a post-hoc Cohort-A-calibrated Monte Carlo power curve (`1,000` cohorts per point, baseline `C = 0.7000`, event rate `34.1%`), 58 events provide 80% two-sided simulated power (`alpha = 0.05`) only for true gains `ΔC >= +0.0755` (`oracle_1df`) or `>= +0.0917` (`ridge_10df`). Conditional on regularised fitting (inner-CV tuning heavily shrank the FM block, with linear-predictor correlation `r = 0.9961–0.9998` vs `S8_M1_unpen`), 95% upper confidence limits were `+0.0134` (`M5` vs `M1`), `+0.0100` (`S9` SVD-ridge FM fusion vs `S8_M1_unpen`), and `+0.0112` across all FM fusion heads; larger gains are incompatible with these data under these pipelines. The completed TRIPOD+AI checklist is published at `reports/tripod_ai_checklist.md`.
+- **Reproducibility & HoLy-Net Erratum.** Stepwise decomposition of the published Stanford geometric baseline shows how `0.6358` drops to `0.5108` (`−0.1250`) when replacing Efron's in-sample bootstrap optimism (at `58/44 = 1.32` EPV) with frozen 5×10 CV, and reaches `0.5124` under locked `M2` Coxnet (`0.533` per-fold mean). Separately, an earlier `0.282` smoke-test note on HoLy-Net `he.tar` was retracted after verifying it stemmed from one corrupted upstream LyNSeC mask (`0_l2.npy`); on valid LyNSeC tiles, `he.tar` achieves mean Dice `0.899`.
 
 ### Study 2: Hidden overlap between public expression cohorts
 
@@ -88,9 +89,9 @@ NHL-DLBCL/
    ```
 6. **Run the cohort audit.** The scripts in `cohort_audit/src/` are numbered in run order; `cohort_audit/README.md` gives the order and inputs. Raw GEO and PMC downloads are not included. Download hashes are recorded in the scan and pilot manifests.
 
-## Pre-registration
+## Pre-specification
 
-The Study 1 protocol was written, signed and SHA-256 hash-locked on 1 September 2026, before any outcome data was accessed. The split generator aborts if the protocol changes after signing. The protocol was not deposited in a public registry. Here, "pre-registered" means frozen before outcome access.
+The Study 1 protocol was written, signed and SHA-256 hash-locked on 1 September 2026, before any outcome data was accessed. The split generator aborts if the protocol changes after signing. The protocol was not deposited in a public clinical-trials registry. The earliest commit in the released history is dated 2026-09-30; the repository was private before public release and its history was rewritten, so commit dates are not independent timestamps. Here, "pre-specified, hash-locked" means frozen prior to outcome access rather than publicly pre-registered.
 
 ## Acknowledgements
 

@@ -355,22 +355,31 @@ def s9_fm_table() -> str:
         for _, r in lad.iterrows():
             mid = str(r.model)
             suffix = mid.replace(f"S9_{fm_key}_", "")
-            comp_key = f"{mid}_minus_S8_M1_dev"
-            if comp_key in prd.index:
-                pr = prd.loc[comp_key]
-                dc_txt = (
-                    f"{num(pr.delta_c_observed, 4, signed=True)} "
-                    f"{ci_signed(pr, 'delta_c_lower', 'delta_c_upper', 4)}"
+            comp_unp = f"{mid}_minus_S8_M1_unpen"
+            comp_dev = f"{mid}_minus_S8_M1_dev"
+            if comp_unp in prd.index:
+                pr_u = prd.loc[comp_unp]
+                dc_unp_txt = (
+                    f"{num(pr_u.delta_c_observed, 4, signed=True)} "
+                    f"{ci_signed(pr_u, 'delta_c_lower', 'delta_c_upper', 4)}"
                 )
-                p_txt = pval_txt(pr.p_raw)
+                p_txt = pval_txt(pr_u.p_raw)
             else:
-                dc_txt = "--"
+                dc_unp_txt = "--"
                 p_txt = "--"
+            if comp_dev in prd.index:
+                pr_d = prd.loc[comp_dev]
+                dc_dev_txt = (
+                    f"{num(pr_d.delta_c_observed, 4, signed=True)} "
+                    f"{ci_signed(pr_d, 'delta_c_lower', 'delta_c_upper', 4)}"
+                )
+            else:
+                dc_dev_txt = "--"
             rows.append(
                 f"{esc(fm_name)} & {esc(var_labels.get(suffix, suffix))} & "
                 f"{num(r.harrell_c_pooled)} {ci(r, 'harrell_c_lower', 'harrell_c_upper')} & "
                 f"{num(r.integrated_brier, 4)} & {num(r.calibration_slope, 2)} & "
-                f"{ok(r.calibration_ok)} & {dc_txt} & {p_txt} \\\\"
+                f"{ok(r.calibration_ok)} & {dc_unp_txt} & {p_txt} & {dc_dev_txt} \\\\"
             )
         if fm_key != fm_meta[-1][0]:
             rows.append(r"\midrule")
@@ -379,16 +388,17 @@ def s9_fm_table() -> str:
     return f"""
 \\begin{{table}}[htbp]
 \\centering\\scriptsize
-\\setlength{{\\tabcolsep}}{{2.8pt}}
+\\setlength{{\\tabcolsep}}{{2.4pt}}
 \\caption{{Post-hoc S9 pathology foundation-model benchmark (cohort A,
 $n=170$, 58 events, 29{{,}}464 quality-filtered patches). Image-only embeddings
 fail calibration under both SVD-ridge Cox and gated ABMIL, and combined models
-show no improvement over deviance-tuned clinical M1 ($0.693$).}}
+are shown against both matched unpenalised clinical M1 ($0.690$) and
+deviance-tuned clinical M1 ($0.693$).}}
 \\label{{tab:sup-s9}}
 \\resizebox{{\\linewidth}}{{!}}{{
-\\begin{{tabular}}{{lllrrclr}}
+\\begin{{tabular}}{{lllrrclrl}}
 \\toprule
-Encoder & Head & C [95\\% CI] & IBS & Slope & OK & $\\Delta$C vs S8 M1 [95\\% CI] & $p_{{\\mathrm{{raw}}}}$ \\\\
+Encoder & Head & C [95\\% CI] & IBS & Slope & OK & $\\Delta$C vs S8 M1 unpen [95\\% CI] & $p_{{\\mathrm{{raw}}}}$ & $\\Delta$C vs S8 M1 dev [95\\% CI] \\\\
 \\midrule
 {body}
 \\bottomrule
@@ -432,15 +442,18 @@ def mde_tables() -> str:
 \\centering\\scriptsize
 \\setlength{{\\tabcolsep}}{{3.2pt}}
 \\caption{{Minimum-detectable-effect (MDE) and empirical precision audit on
-cohort A ($n=170$, 58 deaths). Top: observed paired contrasts, bootstrap and
-paired U-statistic standard errors, upper 95\\% confidence limits ruled out, and
-empirical 80\\% power MDE ($2.802 \\times \\mathrm{{SE}}$). Bottom: Cohort-A-matched
-Monte Carlo power curve (1{{,}}000 cohorts per point, baseline clinical
-$\\mathrm{{C}}=0.7000$, event rate $34.1\\%$).}}
+cohort A ($n=170$, 58 deaths). Top: observed paired contrasts (FM rows here use
+the \\texttt{{S8\\_M1\\_dev}} reference; matched \\texttt{{S8\\_M1\\_unpen}}
+contrasts appear in Table S10), bootstrap and paired U-statistic standard errors,
+upper 95\\% confidence limits, and empirical 80\\% power MDE ($2.802 \\times
+\\mathrm{{SE}}$). Bottom: Cohort-A-matched Monte Carlo power curve (1{{,}}000
+cohorts per point, baseline clinical $\\mathrm{{C}}=0.7000$, event rate
+$34.1\\%$; \\texttt{{2s}} columns count upper-tail rejection $z > 1.96$, nominal
+$0.025$ at $\\gamma = 0$).}}
 \\label{{tab:sup-mde}}
 \\begin{{tabular}}{{lrrrlr}}
 \\toprule
-Contrast & $\\Delta$C obs & Boot SE & U SE & 95\\% CI (upper ruled out) & 80\\% MDE \\\\
+Contrast & $\\Delta$C obs & Boot SE & U SE & 95\\% CI (upper limit) & 80\\% MDE \\\\
 \\midrule
 {emp_body}
 \\bottomrule

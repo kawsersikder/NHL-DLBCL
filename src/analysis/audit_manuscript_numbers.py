@@ -210,23 +210,19 @@ def main() -> int:
         s1 = re.search(r"Image features did not improve discrimination:.*?to\s*\$[-−+]?\d+\.\d+\$\)\.", abs_txt, re.DOTALL)
         s2 = re.search(r"The\s+clinical model reached.*?failed calibration\.", abs_txt, re.DOTALL)
         s3 = re.search(r"Post-hoc deviance diagnostics.*?fold-safe refitting\.", abs_txt, re.DOTALL)
-        s4 = re.search(r"Although\s+58\s+events\s+provided\s+80\\%\s+prospective\s+power.*?above\s*\$[-−+]?\d+\.\d+\$\.", abs_txt, re.DOTALL)
+        s4 = re.search(r"With\s+58\s+events,\s+post-hoc\s+simulated\s+power.*?pipeline\.", abs_txt, re.DOTALL)
         if not (s1 and s2 and s3 and s4):
             problems.append(f"Abstract numeric summary pattern failed to match ({bool(s1)}, {bool(s2)}, {bool(s3)}, {bool(s4)})")
         else:
             d1, d2, d3, d4 = decimals(s1.group(0)), decimals(s2.group(0)), decimals(s3.group(0)), decimals(s4.group(0))
-            max_fm_ci_hi = max(
-                float(mde_emp.loc[f"S9_{fm}_mean_pf0_minus_S8_M1_dev", "ci_upper_ruled_out"])
-                for fm in ("phikon_v2", "virchow2", "uni2_h")
-            )
-            max_fm_dc = max(
-                float(mde_emp.loc[f"S9_{fm}_mean_pf0_minus_S8_M1_dev", "delta_c_observed"])
-                for fm in ("phikon_v2", "virchow2", "uni2_h")
-            )
-            min_fm_p = min(
-                float(prd_s9[fm].loc[f"S9_{fm}_mean_pf0_minus_S8_M1_dev", "p_raw"])
-                for fm in ("phikon_v2", "virchow2", "uni2_h")
-            )
+            fm_unp_keys = [f"S9_{fm}_mean_pf0_minus_S8_M1_unpen" for fm in ("phikon_v2", "virchow2", "uni2_h")]
+            abmil_unp_keys = [f"S9_{fm}_abmil_late_fusion_minus_S8_M1_unpen" for fm in ("phikon_v2", "virchow2", "uni2_h")]
+            min_fm_dc = min(float(prd_s9[fm].loc[f"S9_{fm}_mean_pf0_minus_S8_M1_unpen", "delta_c_observed"]) for fm in ("phikon_v2", "virchow2", "uni2_h"))
+            max_fm_dc = max(float(prd_s9[fm].loc[f"S9_{fm}_mean_pf0_minus_S8_M1_unpen", "delta_c_observed"]) for fm in ("phikon_v2", "virchow2", "uni2_h"))
+            min_fm_p = min(float(prd_s9[fm].loc[f"S9_{fm}_mean_pf0_minus_S8_M1_unpen", "p_raw"]) for fm in ("phikon_v2", "virchow2", "uni2_h"))
+            max_fm_ci_hi = max(float(prd_s9[fm].loc[f"S9_{fm}_mean_pf0_minus_S8_M1_unpen", "delta_c_upper"]) for fm in ("phikon_v2", "virchow2", "uni2_h"))
+            ab_dc_vals = [float(prd_s9[fm].loc[f"S9_{fm}_abmil_late_fusion_minus_S8_M1_unpen", "delta_c_observed"]) for fm in ("phikon_v2", "virchow2", "uni2_h")]
+            ab_p_vals = [float(prd_s9[fm].loc[f"S9_{fm}_abmil_late_fusion_minus_S8_M1_unpen", "p_raw"]) for fm in ("phikon_v2", "virchow2", "uni2_h")]
             checks_abs = [
                 ("abs.primary_dc", d1[0], float(src_p.delta_c_observed), 4),
                 ("abs.primary_dc_lo", d1[1], float(src_p.delta_c_lower), 4),
@@ -245,12 +241,19 @@ def main() -> int:
                 ("abs.s8_dc", d3[0], float(src_s8p.delta_c_observed), 4),
                 ("abs.s8_dc_lo", d3[1], float(src_s8p.delta_c_lower), 4),
                 ("abs.s8_dc_hi", d3[2], float(src_s8p.delta_c_upper), 4),
-                ("abs.s9_max_dc", d3[3], max_fm_dc, 4),
-                ("abs.s9_min_p", d3[4], min_fm_p, 3),
-                ("abs.s9_upper_ci", d3[5], max_fm_ci_hi, 4),
-                ("abs.M2_c", d3[7], float(lad_a.loc["M2", "harrell_c_pooled"]), 3),
+                ("abs.s8_m1_unpen", d3[3], float(lad_s8.loc["S8_M1_unpen", "harrell_c_pooled"]), 3),
+                ("abs.s9_min_dc", d3[4], min_fm_dc, 4),
+                ("abs.s9_max_dc", d3[5], max_fm_dc, 4),
+                ("abs.s9_min_p", d3[6], min_fm_p, 3),
+                ("abs.s9_upper_ci", d3[7], max_fm_ci_hi, 4),
+                ("abs.s9_abmil_max_dc", d3[8], max(ab_dc_vals), 4),
+                ("abs.s9_abmil_min_dc", d3[9], min(ab_dc_vals), 4),
+                ("abs.s9_abmil_min_p", d3[10], min(ab_p_vals), 3),
+                ("abs.s9_abmil_max_p", d3[11], max(ab_p_vals), 3),
+                ("abs.M2_c", d3[13], float(lad_a.loc["M2", "harrell_c_pooled"]), 3),
                 ("abs.mde_oracle_80", d4[0], float(mde_sum["mde_power_thresholds"]["oracle_1df_mde80_twosided"]), 4),
                 ("abs.m5_upper_ci", d4[1], float(mde_emp.loc["M5_minus_M1", "ci_upper_ruled_out"]), 4),
+                ("abs.fm_upper_ci", d4[2], max_fm_ci_hi, 4),
             ]
             for lbl, got, want, pl in checks_abs:
                 checked += 1
@@ -315,7 +318,7 @@ def main() -> int:
         check_val(problems, "prose.S8_M4c_zero_folds", float(m_s8_zero.group(1)), float(lad_s8.loc["S8_M4c_dev", "zero_coef_folds"]), 0)
 
     m_rsf_within = re.search(
-        r"within the random survival forest framework yielded.*?Nonlinearity does not rescue",
+        r"within the random survival forest framework yielded.*?0\.0087\]\$\)\.",
         tex,
         re.DOTALL,
     )
@@ -524,7 +527,7 @@ def main() -> int:
 
             s_img = lad_s9[fm].loc[f"S9_{fm}_{img_sfx}"]
             s_cmb = lad_s9[fm].loc[f"S9_{fm}_{comb_sfx}"]
-            comp_key = f"S9_{fm}_{comb_sfx}_minus_S8_M1_dev"
+            comp_key = f"S9_{fm}_{comb_sfx}_minus_S8_M1_unpen"
             s_pr = prd_s9[fm].loc[comp_key]
             for lbl, got, want, pl in [
                 (f"s9.{fm}.{img_sfx}.c", img_c, float(s_img.harrell_c_pooled), 3),
@@ -536,14 +539,14 @@ def main() -> int:
                 (f"s9.{fm}.{comb_sfx}.dc", dc_v, float(s_pr.delta_c_observed), 4),
                 (f"s9.{fm}.{comb_sfx}.dc_lo", dc_lo, float(s_pr.delta_c_lower), 4),
                 (f"s9.{fm}.{comb_sfx}.dc_hi", dc_hi, float(s_pr.delta_c_upper), 4),
-                (f"s9.{fm}.{comb_sfx}.upper", upper_v, float(mde_emp.loc[comp_key, "ci_upper_ruled_out"]), 4),
+                (f"s9.{fm}.{comb_sfx}.upper", upper_v, float(s_pr.delta_c_upper), 4),
                 (f"s9.{fm}.{comb_sfx}.p", p_v, float(s_pr.p_raw), 3),
             ]:
                 checked += 1
                 check_val(problems, lbl, got, want, pl)
 
     m_mde = re.search(
-        r"\\paragraph\{Minimum-detectable-effect and precision bounds\.\}(.*?)(?=\\subsection)",
+        r"\\paragraph\{Post-hoc simulated power, shrinkage diagnostics, and precision bounds\.\}(.*?)(?=\\subsection)",
         tex,
         re.DOTALL,
     )
@@ -554,8 +557,8 @@ def main() -> int:
         m_cal = re.search(r"baseline\s+clinical\s+\$\\mathrm\{C\}\s*=\s*(\d+\.\d+)\$", mde_txt)
         m_o80 = re.search(r"\\ge\s*([+−-]?\d+\.\d+)\$\s*under\s+an\s+oracle\s+1-df\s+biomarker\s*\(\$([+−-]?\d+\.\d+)\$\s*one-sided;\s*\$([+−-]?\d+\.\d+)\$\s*at\s+90\\%\s+power\)", mde_txt, re.DOTALL)
         m_r80 = re.search(r"\\ge\s*([+−-]?\d+\.\d+)\$\s*for\s+a\s+10-feature\s+ridge\s+block\s*\(\$([+−-]?\d+\.\d+)\$\s*one-sided\)", mde_txt, re.DOTALL)
-        m_se = re.search(r"paired\s+standard\s+errors\s*\(\$(\d+\.\d+)\$\s*bootstrap\s*/\s*\$(\d+\.\d+)\$\s*U-stat\s+for\s+M5\s+vs\s+M1", mde_txt, re.DOTALL)
-        m_ro = re.search(r"exceeding\s*\$([+−-]?\d+\.\d+)\$\s*for\s+primary\s+M5", mde_txt, re.DOTALL)
+        m_se = re.search(r"\(\$\\mathrm\{SE\}\s*=\s*(\d+\.\d+)\$\s*bootstrap\s*/\s*\$(\d+\.\d+)\$\s*U-stat\s+for\s+M5\s+vs\s+M1", mde_txt, re.DOTALL)
+        m_ro = re.search(r"limits\s+were\s+\$([+−-]?\d+\.\d+)\$\s+for\s+primary\s+M5", mde_txt, re.DOTALL)
         if not (m_cal and m_o80 and m_r80 and m_se and m_ro):
             problems.append("MDE prose patterns did not match cleanly")
         else:
